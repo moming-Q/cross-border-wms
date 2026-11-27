@@ -1,0 +1,41 @@
+# === 环境变量与云端密钥（绝对禁止提交真实密钥到 GitHub）===
+.env
+.env.*
+!.env.example
+*aksk*
+*secret*
+*credential*
+*.pem
+*.key
+
+# === 依赖与构建产物 ===
+node_modules/
+dist/
+build/
+.vite/
+
+# === 本地数据库与运行日志 ===
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# === 操作系统与编辑器临时文件 ===
+.DS_Store
+Thumbs.db
+*.tmp
+~$*.docx
+~$*.xlsx
+
+# === 课程大文件与演示媒体（防误提交拖垮 GitHub 推送）===
+*.pptx
+*.zip
+*.tar.gz
+*.bundle
+*.mp4
+*.mov
+*.avi
