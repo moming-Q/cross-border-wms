@@ -12,7 +12,7 @@
 | **文档名称** | 概要设计说明书（总体设计报告） |
 | **文档版本** | `V1.0-Draft`（Role A 基准稿） |
 | **编写日期** | `2026-11-27` |
-| **组长 / 组员** | 亓晟泽（组长 / Role A）、张博文、王雨柔、宣思羽（Role B / C / D 待认领补齐） |
+| **组长 / 组员** | 亓晟泽（Role A 组长）、张博文（Role B）、宣思羽（Role C）、王雨柔（Role D） |
 | **课程定位** | 普通班（按拔尖班标准全覆盖 8 项基础功能 + 4 项拔尖进阶功能） |
 
 ---
@@ -73,7 +73,7 @@
 | **网络约束** | 前后端本地或局域网 HTTP 通信；后端服务需能访问华为云公网触发域名（HTTPS 443） | `REQ-NF-004` |
 
 ### 2.3 开发与验证环境
-- **开发工具**：Visual Studio Code、Git `2.56.0`、GitHub 私有主仓（`https://github.com/Q7199/cross-border-wms.git`）、Node.js `v24.15.0` + npm `11.12.1`。
+- **开发工具**：Visual Studio Code、Git `2.56.0`、GitHub 私有主仓（`https://github.com/moming-Q/cross-border-wms.git`）、Node.js `v24.15.0` + npm `11.12.1`。
 - **建模与文档工具**：Markdown + Mermaid（架构图、E-R 图、时序图、甘特图），定稿后导出嵌入国标 `.docx` 模板。
 - **验证环境说明（计划配置）**：前端使用 `Vite` 本地热更新开发服务器；后端提供 `CLOUD_MODE=mock`（离线单测）与 `CLOUD_MODE=huawei`（真实云端联调）双环境开关；实验 4 阶段将通过接口自动化脚本与 10+ 组页面对比用例开展验证。**注：当前处于实验 2 概要设计阶段，上述运行与压测环境尚未搭建执行，本文档所有性能与容量目标均为设计预期，不作为已测得结论。**
 
@@ -189,7 +189,7 @@ flowchart TB
 
 #### 模块新建与复用清单
 - **全部自研新建模块**：`MOD-01`~`MOD-08` 的业务服务、SQLite 数据访问层、华为云 FunctionGraph 两支函数及前端三角色视图均由本小组全新设计开发。
-- **复用的开源基础设施组件**：`express`（Web 路由与中间件）、`better-sqlite3` 或 `sqlite3`（本地事务持久化）、`jsonwebtoken` & `bcryptjs`（认证鉴权）、`axios`（后端调用华为云 HTTPS）、`vue` / `element-plus` / `vite`（前端 UI 渲染）。
+- **复用的开源基础设施组件**：`express`（Web 路由与中间件）、Node.js v24 原生内置 `node:sqlite`（`DatabaseSync`，零编译本地事务持久化）、`jsonwebtoken` & `bcryptjs`（认证鉴权）、`axios`（前端与服务端通信）、`vue` / `element-plus` / `vite`（前端 UI 渲染）。
 
 ---
 
@@ -267,7 +267,7 @@ flowchart TB
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `OPEN-01` | Role B / C / D 具体认领人姓名尚未落表回填 | 影响实验 2 封面与文档分工署名完整性，不阻塞技术设计 | 亓晟泽（协调张博文、王雨柔、宣思羽） | 实验 2 课中（今日） | 群内确认后更新 `README.md` 与 `docs/01` |
 | `OPEN-02` | 华为云账号开通、FunctionGraph 免费额度内双函数地址与触发鉴权方式（APIG AppCode 或匿名受控 URL）尚未最终确认 | 影响实验 2 第 4.1 节外部接口 URL 示例及实验 4 真实云端联调 | Role C（数据与云函数负责人） | 实验 3 结束前（编码前确认） | 在实验 4 搭建最小测试函数并通过 `curl`/Postman 验证返回 `10.00`/`5.50` |
-| `OPEN-03` | Node.js `v24.15.0` 环境下选 `better-sqlite3`（需原生编译检查）还是 `sqlite3` / Node 内置 `node:sqlite` 实验特性，尚未做实机安装验证 | 仅影响实验 4 后端数据访问层驱动包名，不影响 SQL 表设计与事务模型 | Role A + Role C | 实验 3 阶段 | 执行 `npm install` 验证零报错建表与事务回滚 |
+| `OPEN-03` | Node.js `v24.15.0` 原生 `node:sqlite` 已验证支持事务与联合唯一约束，已正式锁定为后端 SQLite 驱动（要求 `Node >= 22.5`） | 已解决，消除 Windows 原生 C++ 编译风险 | Role A + Role C | 已确认（2026-12-10） | 已通过 `verify-all.mjs` 15 组端到端事务与唯一键验收 |
 | `OPEN-04` | 实验 1 正式国标 Word 报告（《项目开发计划》《需求规格文档》）尚待基于 `docs/03` 基线补齐转档 | 影响实验 1 最终打包归档，不影响当前实验 2 编号引用 | 全体成员（Role A 统稿） | 实验 2 完成后 2 天内 | 四人交叉核对编号与 DFD 数据流图一致性 |
 
 ---

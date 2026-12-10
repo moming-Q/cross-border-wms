@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **Git 客户端** | `git version 2.56.0.windows.2`（`d:\Program Files\Git\cmd\git.exe`） | ✅ 已安装且版本较新 |
 | **默认分支与凭据** | `init.defaultbranch=main`；`credential.helper=manager`；编辑器为 VS Code | ✅ 无需额外配凭据管理器 |
-| **Git 用户身份** | 已配置 `user.name = Q7199` 及 GitHub 主邮箱 | ✅ 已完成全局配置，可直接提交 |
+| **Git 用户身份** | 已配置 Git 全局身份（现 GitHub 账号已更名为 `moming-Q`） | ✅ 已完成全局配置，可直接提交 |
 | **GitHub CLI (`gh`)** | 未安装（`gh` 命令不存在） | ℹ️ 不影响使用，在网页端建仓后用 `git remote` 推送即可 |
 | **GitHub 连通性** | `git ls-remote https://github.com/octocat/Hello-World.git HEAD` **成功** | ⚠️ **实测可用但耗时约 14 秒**，校园网存在抖动或被限流风险 |
 | **前后端运行时** | `Node.js v24.15.0`、`npm 11.12.1`、Java/Maven 3.9.16、VS Code | ✅ 完全满足 `Vue 3 + Express + SQLite` 全栈开发 |
@@ -24,7 +24,7 @@
 
 ### 1. 配置个人 Git 身份（仅需执行 1 次）
 ```powershell
-git config --global user.name "Q7199"
+git config --global user.name "moming-Q"
 git config --global user.email "<你的GitHub主邮箱>"
 ```
 
@@ -43,7 +43,7 @@ git commit -m "chore: 初始化项目22起步仓库、AI交接文档、四人分
    - **不要勾选** `Add a README file` / `.gitignore`（本地仓库已备齐，避免冲突）。
 2. 关联远端并首次推送：
 ```powershell
-git remote add origin https://github.com/Q7199/cross-border-wms.git
+git remote add origin https://github.com/moming-Q/cross-border-wms.git
 git branch -M main
 git push -u origin main
 ```
@@ -61,7 +61,7 @@ git config --global user.name "你的名字或拼音"
 git config --global user.email "你的GitHub邮箱@example.com"
 
 # 克隆仓库到本地纯英文路径（不要放到带中文/空格太深或 OneDrive 同步目录）
-git clone https://github.com/Q7199/cross-border-wms.git
+git clone https://github.com/moming-Q/cross-border-wms.git
 cd cross-border-wms
 ```
 
@@ -125,7 +125,7 @@ Host github.com
 3. 测试连通性并切换仓库地址：
 ```powershell
 ssh -T git@github.com
-git remote set-url origin git@github.com:Q7199/cross-border-wms.git
+git remote set-url origin git@github.com:moming-Q/cross-border-wms.git
 ```
 
 ### 招式 3：HTTPS 推送认证报错（密码已废弃，须用 Token）
