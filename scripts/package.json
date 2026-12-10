@@ -1,0 +1,9 @@
+{
+  "name": "cross-border-wms-scripts",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "jszip": "^3.10.1"
+  }
+}
