@@ -1,0 +1,23 @@
+{
+  "name": "cross-border-wms-backend",
+  "version": "1.0.0",
+  "description": "Cross-Border E-Commerce Smart Warehouse & Logistics System Backend (Project 22)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "db:init": "node --no-warnings src/db/seed.js",
+    "dev": "node --no-warnings --watch src/server.js",
+    "start": "node --no-warnings src/server.js",
+    "test": "node --no-warnings ../tests/verify-all.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
