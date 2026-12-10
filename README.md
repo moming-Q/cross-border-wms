@@ -1,81 +1,120 @@
-# 跨境电商智能仓储与物流系统（Cross-Border WMS）
+# 跨境电商智能仓储与物流系统（Cross-Border WMS · 项目 22）
 
-- **课程**：软件工程导论实验（大二四人小组项目）
+- **课程**：软件工程导论实验（软件学院 2025 级大二四人小组项目）
 - **选题编号**：项目 22 — 《跨境电商智能仓储与物流系统》
-- **班型与定位**：普通班（**对标拔尖班要求全做**：基础 8 项 + 进阶 4 项全实现 + 10 组以上验收用例 + 国标规范文档与完整 AI 人工审查追踪链）
-- **当前阶段**：实验 2 起步期（已完成基线冻结与分工启动包，正在推进《概要设计文档》）
+- **班型与标准**：普通班，**全面对标拔尖班要求**（8 项基础功能 + 4 项拔尖进阶功能 + 15 组自动化验收测试集 + 4 份国标 `.docx` 成品报告 + 华为云免费额度双函数）
+- **仓库地址**：`https://github.com/moming-Q/cross-border-wms.git`（基线里程碑：`v1.0-baseline`）
 
 ---
 
-## 一、团队成员与角色总表
+## 一、小组成员与职责分工
 
-| 角色编号 | 角色定位 | 负责成员 | 核心职责摘要 | 专属草稿目录 |
-| :--- | :--- | :--- | :--- | :--- |
-| **Role A** | **组长 / 架构、安全与集成总控** | **亓晟泽**（已固定） | 总体架构设计、RBAC 鉴权与防越权、文档统稿、Git 仓库管理、AI 使用记录汇总 | [`docs/drafts/role-a/`](docs/drafts/role-a/) |
-| **Role B** | **后端核心业务负责人** | **张博文** | 智能分仓与库存兜底事务、运费计算、8 步物流状态机+清关异常、24h 风控判定与运营处理 | [`docs/drafts/role-b/`](docs/drafts/role-b/) |
-| **Role C** | **数据建模与华为云函数负责人** | **宣思羽** | SQLite 7 张核心表设计与唯一约束、初始化数据脚本、华为云 FunctionGraph 双任务（税费 + 幂等补货） | [`docs/drafts/role-c/`](docs/drafts/role-c/) |
-| **Role D** | **前端交互、导出与测试验收负责人** | **王雨柔** | Vue 3 三角色工作台、运费税费分离展示、订单/风险/补货分列导出、10+ 组测试集与功能演示录屏 | [`docs/drafts/role-d/`](docs/drafts/role-d/) |
+| 角色编号 | 角色定位 | 负责成员 | 核心负责模块与交付物 |
+| :--- | :--- | :--- | :--- |
+| **Role A** | **组长 / 架构、安全与集成总控** | **亓晟泽** | `MOD-01` JWT/RBAC 后端防越权、`app.js`、4 份国标 `.docx` 生成管线、Git 仓库治理、总控联调 |
+| **Role B** | **后端核心业务负责人** | **张博文** | `MOD-03/04(运费)/05/06` 智能分仓与库存事务、运费计算、8 步顺序物流状态机+清关异常、24h 风控判定与运营处置 |
+| **Role C** | **数据建模与华为云函数负责人** | **宣思羽** | `MOD-02/04(云税费)/07` SQLite 7 张表与唯一约束、初始化数据脚本、华为云 FunctionGraph 双函数与免费额度部署 |
+| **Role D** | **前端交互、导出与测试验收负责人** | **王雨柔** | `MOD-08` Vue 3 + Element Plus 三角色工作台、费用分列展示与 CSV 导出、15 组拔尖验收测试集与演示录屏脚本 |
 
 ---
 
-## 二、仓库目录导航
+## 二、环境要求与技术栈
 
-```text
-cross-border-wms/
-├── .gitignore                  # 拦截 .env / AK-SK / *.db / node_modules / 大视频等
-├── .env.example                # 后端与华为云接口环境变量模板（禁止提交真实 .env）
-├── README.md                   # 项目总览与启动说明（本文件）
-├── docs/
-│   ├── 00-AI统一进度交接说明.md          # 【必读第 1 篇】全局冻结规则、契约与组员 AI 同步 Prompt
-│   ├── 01-四人分工职责与工作流程.md      # 【必读第 2 篇】4 角色全周期分工、实验 2 节奏与审查示范
-│   ├── 02-Git与GitHub协作及不可用应急方案.md # 【必读第 3 篇】Git/GitHub SOP 与三级断网/无 Git 降级方案
-│   ├── 03-实验1精简基线-开发计划与需求编号清单.md # 【必读第 4 篇】过程模型、甘特图与 REQ-F/NF 追踪基线
-│   ├── drafts/
-│   │   ├── role-a/             # Role A 个人草稿与设计稿
-│   │   ├── role-b/             # Role B 个人草稿与设计稿
-│   │   ├── role-c/             # Role C 个人草稿与设计稿
-│   │   └── role-d/             # Role D 个人草稿与设计稿
-│   └── reports/                # 最终交付的 4 份国标 .docx 报告与导出的架构/E-R/线框图
-├── frontend/                   # [实验 4] Vue 3 + Vite + Element Plus 前端应用
-├── backend/                    # [实验 4] Node.js + Express + SQLite 后端服务
-├── cloud-functions/            # [实验 4] 华为云 FunctionGraph 函数源码（税费计算 + 定时/手工补货）
-└── tests/                      # [实验 4] 自动化校验脚本与 10 组以上输入-期望输出验收集
+- **Node.js**：`>= 22.5.0`（本机基准 `v24.15.0`，使用 Node 原生内置 `node:sqlite`，**零 C++ 编译、零 MySQL 安装**）
+- **npm**：`>= 10.x`（本机基准 `11.12.1`）
+- **前端**：`Vue 3` + `Vite 6` + `Element Plus` + `Axios`
+- **后端**：`Express 4` + `node:sqlite (DatabaseSync)` + `bcryptjs` + `jsonwebtoken`
+- **云端计算**：华为云 `FunctionGraph`（Node.js 18.x / 20.x 免费额度内运行）
+
+---
+
+## 三、快速启动指南（环境、依赖、初始化数据与启动命令）
+
+### 1. 克隆仓库并准备环境变量
+```powershell
+git clone https://github.com/moming-Q/cross-border-wms.git
+cd cross-border-wms
+Copy-Item .env.example .env
+```
+> **安全红线**：`.env` 已被 `.gitignore` 忽略，**严禁将任何华为云 AK/SK、AppCode 或真实 `.env` 提交到仓库**。本地默认 `CLOUD_MODE=mock`（后端直接加载 `cloud-functions/` 中与华为云完全同源的函数代码）；完成华为云部署后，按 [`cloud-functions/DEPLOY_HUAWEI_FG.md`](cloud-functions/DEPLOY_HUAWEI_FG.md) 填入 URL 并将 `CLOUD_MODE` 改为 `huawei` 即可无缝切换真云端。
+
+### 2. 安装后端依赖、初始化数据并启动后端（端口 3000）
+```powershell
+cd backend
+npm install
+npm run db:init    # 建 7 张 SQLite 表并导入全部预置演示数据（backend/data/wms.db）
+npm run dev        # 启动后端服务 http://127.0.0.1:3000
+```
+
+### 3. 安装前端依赖并启动 Web 页面（端口 5173）
+新开一个终端窗口：
+```powershell
+cd frontend
+npm install
+npm run dev        # 启动前端服务 http://127.0.0.1:5173
+```
+
+### 4. 运行 15 组拔尖自动化验收测试（输入与期望输出逐条核对）
+```powershell
+cd backend
+npm test           # 执行 node --no-warnings ../tests/verify-all.mjs（预期 15/15 PASS）
 ```
 
 ---
 
-## 三、新加入成员 / AI 助手阅读顺序
+## 四、初始化演示数据与三角色登录账号
 
-请各位组员（及各自的 AI 编程助手）严格按以下顺序阅读，确保全队口径 **100% 一致**：
+执行 `npm run db:init`（或点击页面右上角「一键重置初始化数据」）会自动重置以下满足题目第五节要求的数据：
 
-1. **第 1 步**：通读 [`docs/00-AI统一进度交接说明.md`](docs/00-AI统一进度交接说明.md) —— 对齐项目红线、冻结编号、数据库表、API 契约，并复制文末对应角色的「一键同步开场 Prompt」喂给你的 AI。
-2. **第 2 步**：通读 [`docs/01-四人分工职责与工作流程.md`](docs/01-四人分工职责与工作流程.md) —— 认领角色 B / C / D，查看你在实验 2（概要设计）和实验 3 / 4 的具体任务及互查搭档。
-3. **第 3 步**：通读 [`docs/02-Git与GitHub协作及不可用应急方案.md`](docs/02-Git与GitHub协作及不可用应急方案.md) —— 配置本地 Git 并拉取仓库；若遇到校园网 GitHub 不通或无 Git 环境，直接按文中三级应急方案交付。
-4. **第 4 步**：查阅 [`docs/03-实验1精简基线-开发计划与需求编号清单.md`](docs/03-实验1精简基线-开发计划与需求编号清单.md) —— 在撰写实验 2《概要设计》时，直接引用其中冻结好的 `REQ-F-001 ~ REQ-F-012` 与 `REQ-NF-001 ~ REQ-NF-006` 编号。
+### 1. 预置账号（登录页支持一键填充，仍走真实 bcrypt + JWT 后端鉴权）
+
+| 角色 | 用户名 | 密码 | 权限边界 |
+| :--- | :--- | :--- | :--- |
+| **卖家 (`SELLER`)** | `seller01` | `Seller@123` | 查看两仓库存、创建发货单、下载费用明细与导出报表；**禁改税率与库存** |
+| **仓库 (`WAREHOUSE`)** | `warehouse01` | `Warehouse@123` | 拣货称重、严格顺序推进 8 步物流状态、标记清关异常；**禁跳步、禁改申报价值** |
+| **运营 (`OPERATOR`)** | `operator01` | `Operator@123` | 处理风险订单（仅「确认已查看」或「要求补充说明」）；**严禁取消订单** |
+
+### 2. 预置仓库、商品与订单
+- **2 个仓库**：`CN`（中国深圳智能中心仓）、`US`（美国洛杉矶海外仓）。
+- **5 个商品**：含 `SKU-US-LOW-001`（智能蓝牙降噪耳机，申报 `100.00` 元、安全库存 `20`、**`US=5` 低于安全库存 → 建议补货 `15`**、**`CN=50` 充足 → 建议补货 `0`**）、`SKU-FALLBACK-003`（`US=2, CN=25` 供兜底演示）、`SKU-OUT-004`（`US=1, CN=1` 供两仓不足拒单演示）等。
+- **5 笔预置订单**：含标准算费样例订单 `ORD-20261210-0001`（运费 `40.00`、关税 `10.00`、增值税 `5.50`、税费合计 `15.50`），以及 **1 组 24 小时内 3 个不同账号同一收货地址订单**（`buyer_alpha` 正常、`buyer_beta` 正常、`buyer_gamma` **风险订单待处置**）。
 
 ---
 
-## 四、技术栈与运行环境说明（实验 4 实现阶段占位）
+## 五、全套课程交付物与仓库目录索引
 
-> 当前处于 **实验 2（概要设计阶段）**，以下为已冻结的技术选型与实验 4 交付时的标准结构占位（贴合题目第七节 README 交付规范，待实验 4 编码完成后补全真实可执行指令）：
+```text
+cross-border-wms/
+├── backend/                          # Node.js v24 + Express + 原生 node:sqlite 后端源码
+├── frontend/                         # Vue 3 + Vite + Element Plus 三角色前端源码
+├── cloud-functions/                  # 华为云 FunctionGraph 双函数源码（零依赖）
+│   ├── calc-tax/index.js             # 云函数1：关税(10%)与增值税(5%)计算
+│   ├── generate-replenishment/index.js # 云函数2：每日定时 + 手工双触发同源幂等补货
+│   ├── scripts/pack-functions.mjs    # 一键打包上传 ZIP 脚本
+│   └── DEPLOY_HUAWEI_FG.md           # 华为云免费额度保姆级部署手册
+├── tests/
+│   ├── verify-all.mjs                # 15 组端到端自动化验收脚本（超出拔尖 10+ 要求）
+│   └── test-cases-15.md              # 15 组输入与期望输出标准对照表
+├── scripts/
+│   └── build-reports.mjs             # 基于学校原空白模板一键生成 4 份 .docx + 组队 .xlsx
+└── docs/
+    ├── 00-AI统一进度交接说明.md       # 全组冻结契约与 AI 统一上下文
+    ├── 01-四人分工职责与工作流程.md   # 四人分工、互查机制与 AI 审查规范
+    ├── 02-Git与GitHub协作及不可用应急方案.md # GitHub SOP 与三级断网/无 Git 应急方案
+    ├── 03-实验1精简基线-开发计划与需求编号清单.md
+    ├── 04-队友比对与二次优化指南.md   # 队友基于 v1.0-baseline 开分支提 PR 优化手册
+    ├── 05-AI编程助手使用记录-3条精选.md # 3 条精准定位文件与行号的 AI 编程记录
+    ├── 06-功能演示录屏分镜脚本.md     # 4 分钟全功能演示录屏逐镜脚本
+    ├── final/                        # 4 份国标实验报告 Markdown 终稿（含 Mermaid 图）
+    └── reports/                      # 可直接提交的 4 份国标 .docx 成品 + 组队信息表 .xlsx
+```
 
-### 1. 运行环境与依赖
-- **Node.js**：`v24.x`（本机基准：`v24.15.0`）/ `npm 11.x`
-- **前端**：`Vue 3` + `Vite` + `Element Plus` + `Axios`
-- **后端**：`Express` + `SQLite`（单文件本地数据库，支持事务与联合唯一索引）
-- **云端**：华为云 `FunctionGraph`（Node.js 运行时，免费额度内）
+---
 
-### 2. 初始化数据与启动命令（实验 4 落位后补全）
-```bash
-# 1. 复制环境变量配置（切勿提交真实 .env）
-cp .env.example .env
+## 六、重新生成 4 份国标 `.docx` 与组队 `.xlsx`
 
-# 2. 安装并初始化后端与测试数据（含 CN/US 双仓、US 低库存商品、24h 三账号同地址订单）
-cd backend && npm install
-# npm run db:init    # [实验 4 实现] 建表并导入初始化数据
-# npm run dev        # [实验 4 实现] 启动后端服务（默认端口 3000）
-
-# 3. 启动前端开发服务
-cd ../frontend && npm install
-# npm run dev        # [实验 4 实现] 启动前端页面
+队友修改 `docs/final/` 下的 Markdown 报告后，可在根目录一键重新导出最新 Word / Excel 成品（只读复用上级目录空白模板，绝不改动原模板）：
+```powershell
+cd scripts && npm install
+cd .. && node scripts/build-reports.mjs
 ```
