@@ -1,0 +1,152 @@
+:root {
+  --wms-bg: #f3f6fb;
+  --wms-surface: #ffffff;
+  --wms-sidebar: #0f172a;
+  --wms-sidebar-hover: #1e293b;
+  --wms-primary: #1d4ed8;
+  --wms-accent: #0f766e;
+  --wms-border: #e2e8f0;
+  --wms-text: #0f172a;
+  --wms-muted: #64748b;
+  --wms-danger: #dc2626;
+  --wms-warn: #d97706;
+  --wms-ok: #059669;
+  --el-color-primary: #1d4ed8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background-color: var(--wms-bg);
+  color: var(--wms-text);
+  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.num-mono {
+  font-family: 'Consolas', 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* 可键盘滚动的响应式表格容器（遵循 responsive-table 指南） */
+.table-scroll-region {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 10px;
+}
+
+.table-scroll-region:focus-visible {
+  outline: 2px solid var(--wms-primary);
+  outline-offset: 2px;
+}
+
+/* 交互后校验反馈（遵循 validate-input-after-interaction 指南） */
+.native-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--wms-danger);
+  background-color: #fef2f2;
+}
+
+.field-hint {
+  display: block;
+  color: var(--wms-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.kpi-card {
+  background: var(--wms-surface);
+  border: 1px solid var(--wms-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.kpi-label {
+  font-size: 13px;
+  color: var(--wms-muted);
+  margin-bottom: 6px;
+}
+
+.kpi-value {
+  font-size: 26px;
+  line-height: 1.2;
+  color: var(--wms-text);
+}
+
+.kpi-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--wms-muted);
+}
+
+.panel-card {
+  background: var(--wms-surface);
+  border: 1px solid var(--wms-border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--wms-text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fee-split-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fee-chip {
+  border-radius: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--wms-border);
+}
+
+.fee-chip.freight {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.fee-chip.tax {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.role-rule-banner {
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
