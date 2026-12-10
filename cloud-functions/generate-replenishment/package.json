@@ -1,0 +1,7 @@
+{
+  "name": "fg-generate-replenishment",
+  "version": "1.0.0",
+  "description": "Huawei Cloud FunctionGraph handler for daily scheduled and manual idempotent per-warehouse replenishment suggestions (Project 22)",
+  "main": "index.js",
+  "private": true
+}

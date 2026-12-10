@@ -1,0 +1,7 @@
+{
+  "name": "fg-calc-tax",
+  "version": "1.0.0",
+  "description": "Huawei Cloud FunctionGraph handler for cross-border customs tariff and VAT calculation (Project 22)",
+  "main": "index.js",
+  "private": true
+}
