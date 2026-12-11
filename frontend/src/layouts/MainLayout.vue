@@ -54,7 +54,13 @@
         </div>
 
         <div class="topbar-right">
-          <el-button size="small" plain :loading="resetting" @click="handleResetSeed">
+          <el-button
+            v-if="role === 'OPERATOR'"
+            size="small"
+            plain
+            :loading="resetting"
+            @click="handleResetSeed"
+          >
             一键重置初始化数据
           </el-button>
           <el-button size="small" type="danger" plain @click="handleLogout">

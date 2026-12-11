@@ -391,10 +391,10 @@ try {
     return '5项越权全部40301拦截，运营合法处置200通过';
   });
 
-  // TC-13: 拔尖进阶-分仓补货量计算（US=5/安全20->15，CN=50/安全20->0，不合并）
+  // TC-13: 拔尖进阶-分仓补货量计算（US=5/安全20->15，CN=50/安全20->0，不合并；仅运营可触发）
   await runCase('TC-13', '分仓补货计算：SKU-US-LOW-001 (安全20, US=5, CN=50) -> US建议15、CN建议0不合并', async () => {
     const trig1 = await req('POST', '/replenishments/trigger', {
-      token: sellerToken,
+      token: operatorToken,
       body: { triggerType: 'MANUAL' }
     });
     assert.equal(trig1.status, 200);
@@ -411,7 +411,7 @@ try {
   await runCase('TC-14', '云端补货幂等性：同日第二次手工触发同一函数 -> 新增0条、不产生第二条记录', async () => {
     const beforeCount = (await req('GET', '/replenishments', { token: sellerToken })).json.data.length;
     const trig2 = await req('POST', '/replenishments/trigger', {
-      token: sellerToken,
+      token: operatorToken,
       body: { triggerType: 'MANUAL' }
     });
     assert.equal(trig2.status, 200);
@@ -474,6 +474,55 @@ try {
     assert.equal(rBeta[iRisk], '正常');
     assert.equal(rGamma[iRisk], '风险订单');
     return `共导出${parsedRows.length}行，费用/风险/分仓补货全部逐列核对一致`;
+  });
+
+  // TC-16: 补货触发与数据库重置权限控制（合并自王雨柔 d19d017 安全加固）
+  await runCase('TC-16', '高敏接口权限收紧：卖家/仓库触发补货或重置库返回40301，非开发环境重置返回40301，查看补货正常200', async () => {
+    const sellerTrigger = await req('POST', '/replenishments/trigger', {
+      token: sellerToken,
+      body: { triggerType: 'MANUAL' }
+    });
+    assert.equal(sellerTrigger.status, 403);
+    assert.equal(sellerTrigger.json.code, 40301);
+
+    const warehouseTrigger = await req('POST', '/replenishments/trigger', {
+      token: warehouseToken,
+      body: { triggerType: 'MANUAL' }
+    });
+    assert.equal(warehouseTrigger.status, 403);
+    assert.equal(warehouseTrigger.json.code, 40301);
+
+    const sellerView = await req('GET', '/replenishments', { token: sellerToken });
+    const warehouseView = await req('GET', '/replenishments', { token: warehouseToken });
+    assert.equal(sellerView.status, 200);
+    assert.equal(warehouseView.status, 200);
+
+    // 卖家与仓库不可调用数据库重置
+    const sellerReset = await req('POST', '/admin/seed-reset', { token: sellerToken });
+    assert.equal(sellerReset.status, 403);
+    assert.equal(sellerReset.json.code, 40301);
+
+    const warehouseReset = await req('POST', '/admin/seed-reset', { token: warehouseToken });
+    assert.equal(warehouseReset.status, 403);
+    assert.equal(warehouseReset.json.code, 40301);
+
+    // 非开发环境即便运营人员也禁止重置数据库
+    const prevNodeEnv = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = 'production';
+      const prodReset = await req('POST', '/admin/seed-reset', { token: operatorToken });
+      assert.equal(prodReset.status, 403);
+      assert.equal(prodReset.json.code, 40301);
+
+      process.env.NODE_ENV = 'development';
+      const devReset = await req('POST', '/admin/seed-reset', { token: operatorToken });
+      assert.equal(devReset.status, 200);
+    } finally {
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+    }
+
+    return '卖家/仓库触发补货与重置均40301，生产环境重置40301，开发环境运营重置200，查看200';
   });
 
   const passed = results.filter((r) => r.status === 'PASS').length;

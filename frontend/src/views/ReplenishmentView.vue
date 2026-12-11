@@ -11,10 +11,18 @@
     <section class="panel-card">
       <div class="panel-header">
         <h3 class="panel-title">华为云分仓补货建议中心（同日幂等验证）</h3>
-        <div style="display: flex; gap: 10px">
-          <el-button type="primary" :loading="triggering" @click="handleManualTrigger">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <el-button
+            v-if="isOperator"
+            type="primary"
+            :loading="triggering"
+            @click="handleManualTrigger"
+          >
             手工触发华为云补货函数（可重复点击验证幂等）
           </el-button>
+          <el-tag v-else type="info" effect="plain">
+            只读查看模式（仅运营人员可手工触发云端补货）
+          </el-tag>
           <el-button @click="loadAll">刷新</el-button>
         </div>
       </div>
@@ -94,9 +102,12 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import api from '../api/client.js';
+import { authState } from '../stores/auth.js';
+
+const isOperator = computed(() => authState.user?.role === 'OPERATOR');
 
 const records = ref([]);
 const products = ref([]);

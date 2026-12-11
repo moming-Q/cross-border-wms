@@ -19,3 +19,4 @@
 | `TC-13` | `REQ-F-010` | 触发云端补货函数；`SKU-US-LOW-001` 安全 `20`、`US=5`、`CN=50` | 手工触发 `POST /api/replenishments/trigger` | `US` 仓建议补货量 **`15`**、`CN` 仓建议补货量 **`0`**，严格分仓展示不合并 |
 | `TC-14` | `REQ-F-009`, `REQ-NF-002` | 同日已执行过一次补货触发 | 同一天再次点击「手工触发华为云补货函数」 | 返回 `insertedCount = 0`, `idempotentHit = true`，数据库总条数完全不变 |
 | `TC-15` | `REQ-F-011` | 卖家/运营调用批量导出 CSV | `GET /api/exports/orders` | UTF-8 BOM CSV 打开无乱码；`ORD-20261210-0001` 显示 `100.00 / 40.00 / 10.00 / 5.50 / 15.50 / 正常 / CN=0 / US=15`；24h 三买家组前 2 单 `正常`、第 3 单 `风险订单`，风险标记与补货建议分列可见 |
+| `TC-16` | `REQ-F-001`, `REQ-NF-003` | 三角色依次尝试触发补货或重置数据库（王雨柔二次安全加固） | 卖家/仓库调 `POST /api/replenishments/trigger` 与 `POST /api/admin/seed-reset`；运营在 `NODE_ENV=production` 与 `development` 下分别调重置 | 卖家/仓库触发补货与重置均返回 `40301`（查看补货 `GET` 仍为 `200`）；生产环境重置返回 `40301`，仅开发环境运营重置成功 `200` |
