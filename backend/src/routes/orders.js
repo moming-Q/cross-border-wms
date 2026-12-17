@@ -86,7 +86,7 @@ export function createOrdersRouter(db) {
           'Content-Disposition',
           `attachment; filename="fee-detail-${order.order_no}.csv"`
         );
-        return res.send(csv);
+        return res.send(Buffer.from(csv, 'utf8'));
       }
 
       return res.json({
@@ -167,7 +167,15 @@ export function createOrdersRouter(db) {
     }
   });
 
-  // 显式安全红线：绝不允许取消或删除订单（尤其是运营人员不得一键取消风险单）
+  // 显式安全红线：绝不允许直接覆盖修改、取消或删除订单（尤其是运营人员不得一键取消风险单）
+  router.put('/:id', authenticate, (_req, _res, next) => {
+    return next(forbidden('越权操作被拦截：严禁直接修改订单主记录，请按角色使用对应受控业务接口'));
+  });
+
+  router.patch('/:id', authenticate, (_req, _res, next) => {
+    return next(forbidden('越权操作被拦截：严禁直接修改订单主记录，请按角色使用对应受控业务接口'));
+  });
+
   router.all('/:id/cancel', authenticate, (_req, _res, next) => {
     return next(forbidden('越权操作被拦截：系统严禁直接取消风险订单，运营人员仅可确认已查看或要求补充说明'));
   });

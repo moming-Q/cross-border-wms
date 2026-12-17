@@ -1,7 +1,11 @@
 import { toFixed2 } from '../utils/money.js';
 
 function csvCell(value) {
-  const str = String(value ?? '');
+  let str = String(value ?? '');
+  // 防范 CSV 公式注入（CWE-1236）：非纯数字但以 =/+/-/@/Tab/CR 开头的文本前置单引号中和
+  if (typeof value !== 'number' && /^[=+\-@\t\r]/.test(str) && !/^-?\d+(\.\d+)?$/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

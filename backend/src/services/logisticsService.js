@@ -14,7 +14,13 @@ const WAREHOUSE_FORBIDDEN_FIELDS = [
   'vatFee',
   'vat_fee',
   'taxTotal',
-  'tax_total'
+  'tax_total',
+  'warehouseCode',
+  'warehouse_code',
+  'shippingFee',
+  'shipping_fee',
+  'isRisk',
+  'is_risk'
 ];
 
 export function weighAndAdvanceOrder(db, user, orderId, payload) {
@@ -37,6 +43,12 @@ export function weighAndAdvanceOrder(db, user, orderId, payload) {
 
   if (!hasWeighInput && !nextStatusRaw) {
     throw badRequest('请提供称重数据或目标物流状态');
+  }
+  if (note.length > 500) {
+    throw badRequest('操作备注长度不得超过 500 个字符');
+  }
+  if (hasWeighInput && order.logistics_status === 'DELIVERED') {
+    throw conflict('该订单已处于最终状态「已送达」，禁止重复称重修改运费');
   }
 
   let targetStatus = order.logistics_status;
@@ -137,11 +149,17 @@ export function weighAndAdvanceOrder(db, user, orderId, payload) {
 
 export function markCustomsAbnormal(db, user, orderId, payload) {
   const order = getOrderById(db, orderId);
+  if (order.logistics_status === 'DELIVERED') {
+    throw conflict('该订单已处于最终状态「已送达」，不可再修改清关异常状态');
+  }
   const abnormal = payload.abnormal === undefined ? true : Boolean(payload.abnormal);
   const note = String(payload.note ?? '').trim();
 
   if (abnormal && !note) {
     throw badRequest('标记「清关异常」时请填写异常原因说明');
+  }
+  if (note.length > 500) {
+    throw badRequest('清关异常说明长度不得超过 500 个字符');
   }
 
   const nowStr = formatSqlTimeCN();

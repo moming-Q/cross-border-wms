@@ -37,7 +37,17 @@
       />
 
       <div tabindex="0" role="region" aria-label="已持久化补货建议表格" class="table-scroll-region">
-        <el-table :data="records" stripe border size="small" empty-text="今日尚未触发补货云函数，请点击上方「手工触发华为云补货函数」生成分仓建议">
+        <el-table
+          :data="records"
+          stripe
+          border
+          size="small"
+          :empty-text="
+            isOperator
+              ? '今日尚未触发补货云函数，请点击上方「手工触发华为云补货函数」生成分仓建议'
+              : '今日尚未触发补货云函数，请联系运营人员手工触发或等待每日 02:00 定时任务'
+          "
+        >
           <el-table-column prop="suggest_date" label="建议日期" width="115" align="center" />
           <el-table-column prop="sku" label="商品 SKU" width="160" />
           <el-table-column prop="product_name" label="商品名称" min-width="150" />

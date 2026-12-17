@@ -15,7 +15,7 @@ const COVER_META = {
   college: '软件学院',
   grade: '2025级',
   members: '亓晟泽、张博文、王雨柔、宣思羽',
-  dateText: '2026 年 12 月 10 日'
+  dateText: '2026 年 12 月 17 日'
 };
 
 const REPORT_SPECS = [
@@ -179,7 +179,37 @@ function splitMdTableRow(line) {
     .map((c) => c.trim());
 }
 
-function markdownToOoxml(mdText) {
+function readPngDimensions(pngBuffer) {
+  // PNG IHDR 宽高位于字节 16..23（大端无符号 32 位整数）
+  if (pngBuffer.length < 24 || pngBuffer.readUInt32BE(0) !== 0x89504e47) {
+    throw new Error('无效的 PNG 图片文件头');
+  }
+  return {
+    width: pngBuffer.readUInt32BE(16),
+    height: pngBuffer.readUInt32BE(20)
+  };
+}
+
+function makeImageParagraphXml(rId, docPrId, name, caption, widthPx, heightPx) {
+  // A4 可用内容宽约 14.8cm = 5328000 EMU，保持原图精确长宽比
+  const cx = 5328000;
+  const cy = Math.round((cx * heightPx) / widthPx);
+  const safeName = escapeXml(name);
+  const safeDesc = escapeXml(caption || name);
+
+  const imgPara = `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="120" w:after="60"/></w:pPr><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${docPrId}" name="${safeName}" descr="${safeDesc}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${docPrId}" name="${safeName}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+
+  const capPara = caption
+    ? `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="20" w:after="140"/></w:pPr>${makeRunXml(
+        caption,
+        { bold: true, font: '宋体', sizeHalfPt: 18, color: '334155' }
+      )}</w:p>`
+    : '';
+
+  return imgPara + capPara;
+}
+
+function markdownToOoxml(mdText, imageCtx) {
   const lines = mdText.replace(/\r\n/g, '\n').split('\n');
   const h1List = [];
   const blocks = [];
@@ -196,6 +226,27 @@ function markdownToOoxml(mdText) {
 
     // 跳过文档顶部 # 主标题（封面已显示）
     if (trimmed.startsWith('# ')) {
+      i += 1;
+      continue;
+    }
+
+    // 嵌入工程图：![图题](diagrams/fig-xxx.png)
+    const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+    if (imgMatch && imageCtx) {
+      const caption = cleanInlineMarkdown(imgMatch[1]);
+      const relPath = imgMatch[2].trim();
+      const absPath = path.resolve(outDir, relPath);
+      if (!fs.existsSync(absPath)) {
+        throw new Error(`找不到要嵌入报告的图片文件：${absPath}`);
+      }
+      const pngBuf = fs.readFileSync(absPath);
+      const { width, height } = readPngDimensions(pngBuf);
+      const mediaFile = path.basename(absPath);
+      const imgNum = imageCtx.images.length + 1;
+      const rId = `rIdImg${imgNum}`;
+      const docPrId = 1000 + imgNum;
+      imageCtx.images.push({ rId, mediaFile, pngBuf });
+      blocks.push(makeImageParagraphXml(rId, docPrId, mediaFile, caption, width, height));
       i += 1;
       continue;
     }
@@ -345,14 +396,40 @@ async function buildSingleDocx(spec) {
   const coverPart = patchCoverXml(coverRaw, spec.coverTitle);
 
   const mdText = fs.readFileSync(mdPath, 'utf8');
-  const bodyOoxml = markdownToOoxml(mdText);
+  const imageCtx = { images: [] };
+  const bodyOoxml = markdownToOoxml(mdText, imageCtx);
 
   const newDocXml = `${prefixXml}${coverPart}${bodyOoxml}${suffixXml}`;
   zip.file('word/document.xml', newDocXml);
 
+  if (imageCtx.images.length > 0) {
+    let ctXml = await zip.file('[Content_Types].xml').async('string');
+    if (!ctXml.includes('Extension="png"')) {
+      ctXml = ctXml.replace(
+        '</Types>',
+        '<Default Extension="png" ContentType="image/png"/></Types>'
+      );
+      zip.file('[Content_Types].xml', ctXml);
+    }
+
+    let relsXml = await zip.file('word/_rels/document.xml.rels').async('string');
+    const relEntries = imageCtx.images
+      .map(
+        (img) =>
+          `<Relationship Id="${img.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${img.mediaFile}"/>`
+      )
+      .join('');
+    relsXml = relsXml.replace('</Relationships>', `${relEntries}</Relationships>`);
+    zip.file('word/_rels/document.xml.rels', relsXml);
+
+    for (const img of imageCtx.images) {
+      zip.file(`word/media/${img.mediaFile}`, img.pngBuf);
+    }
+  }
+
   const outBuf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
   fs.writeFileSync(outPath, outBuf);
-  console.log(`[DOCX OK] ${spec.outputDocx} (${outBuf.length} bytes)`);
+  console.log(`[DOCX OK] ${spec.outputDocx} (${outBuf.length} bytes, ${imageCtx.images.length} embedded images)`);
 }
 
 function colLetter(idx) {
@@ -372,7 +449,7 @@ async function buildTeamXlsx() {
     ['22', '跨境电商智能仓储与物流系统', '普通班（全做拔尖进阶）', 'Role A（组长）', '亓晟泽', '软件学院', '2025级', 'MOD-01', '总体架构设计、JWT+RBAC后端防越权、文档统稿、GitHub仓库治理、联调总控', '王雨柔'],
     ['22', '跨境电商智能仓储与物流系统', '普通班（全做拔尖进阶）', 'Role B（后端核心）', '张博文', '软件学院', '2025级', 'MOD-03/04(运费)/05/06', '智能分仓与事务扣库存、运费核算、8步物流状态机+清关异常、24h风险地址判定与运营处置', '宣思羽'],
     ['22', '跨境电商智能仓储与物流系统', '普通班（全做拔尖进阶）', 'Role C（数据与云函数）', '宣思羽', '软件学院', '2025级', 'MOD-02/04(云税费)/07', 'SQLite 7张表与联合唯一约束、种子数据、华为云FunctionGraph双函数（税费+定时/手工幂等补货）', '张博文'],
-    ['22', '跨境电商智能仓储与物流系统', '普通班（全做拔尖进阶）', 'Role D（前端与验收）', '王雨柔', '软件学院', '2025级', 'MOD-08', 'Vue 3+Element Plus三角色工作台、费用分列与CSV导出、15组拔尖验收测试集与功能录屏', '亓晟泽']
+    ['22', '跨境电商智能仓储与物流系统', '普通班（全做拔尖进阶）', 'Role D（前端与验收）', '王雨柔', '软件学院', '2025级', 'MOD-08', 'Vue 3+Element Plus三角色工作台、费用分列与安全CSV导出、高敏接口权限加固、18组拔尖验收测试集与功能录屏', '亓晟泽']
   ];
 
   const sheetRowsXml = rows

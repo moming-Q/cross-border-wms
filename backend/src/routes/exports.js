@@ -11,7 +11,9 @@ export function createExportsRouter(db) {
     try {
       const orders = listOrders(db, {
         onlyRisk: req.query.onlyRisk,
-        warehouseCode: req.query.warehouseCode
+        warehouseCode: req.query.warehouseCode,
+        status: req.query.status,
+        keyword: req.query.keyword
       });
       const csv = buildOrdersExportCsv(orders);
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -19,7 +21,7 @@ export function createExportsRouter(db) {
         'Content-Disposition',
         'attachment; filename="cross-border-orders-export.csv"'
       );
-      return res.send(csv);
+      return res.send(Buffer.from(csv, 'utf8'));
     } catch (err) {
       return next(err);
     }

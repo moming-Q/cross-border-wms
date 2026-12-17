@@ -36,6 +36,25 @@
         </div>
       </div>
 
+      <search>
+        <form class="filter-bar" aria-label="运营风险订单检索" @submit.prevent="loadOrders">
+          <label for="op-order-kw" style="font-size: 13px; color: #475569">关键词：</label>
+          <input
+            id="op-order-kw"
+            v-model.trim="keyword"
+            name="keyword"
+            type="search"
+            class="filter-input"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="订单号 / 买家账号 / 收货地址 / SKU"
+          />
+          <button type="submit" class="filter-btn primary">查询</button>
+          <button type="button" class="filter-btn" @click="resetSearch">重置</button>
+        </form>
+      </search>
+
       <div tabindex="0" role="region" aria-label="运营风险订单列表" class="table-scroll-region">
         <el-table :data="displayedOrders" stripe border size="small">
           <el-table-column prop="order_no" label="订单号" width="175" fixed />
@@ -111,6 +130,7 @@ import { ElMessage } from 'element-plus';
 import api, { downloadCsvWithAuth } from '../api/client.js';
 
 const allOrders = ref([]);
+const keyword = ref('');
 const onlyRisk = ref(false);
 const saving = ref(false);
 const needInfoVisible = ref(false);
@@ -130,8 +150,15 @@ function riskStatusTag(status) {
 }
 
 async function loadOrders() {
-  const resp = await api.get('/orders');
+  const params = {};
+  if (keyword.value) params.keyword = keyword.value;
+  const resp = await api.get('/orders', { params });
   allOrders.value = resp.data.data || [];
+}
+
+async function resetSearch() {
+  keyword.value = '';
+  await loadOrders();
 }
 
 async function confirmViewed(row) {

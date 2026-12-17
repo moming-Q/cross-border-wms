@@ -14,6 +14,31 @@
         <el-button @click="loadOrders">刷新作业单</el-button>
       </div>
 
+      <search>
+        <form class="filter-bar" aria-label="仓库作业单筛选" @submit.prevent="loadOrders">
+          <label for="wh-order-kw" style="font-size: 13px; color: #475569">关键词：</label>
+          <input
+            id="wh-order-kw"
+            v-model.trim="filters.keyword"
+            name="keyword"
+            type="search"
+            class="filter-input"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="订单号 / 买家账号 / SKU"
+          />
+          <label for="wh-order-wh" style="font-size: 13px; color: #475569">发货仓：</label>
+          <select id="wh-order-wh" v-model="filters.warehouseCode" name="warehouseCode" class="filter-select">
+            <option value="">全部仓库 (CN / US)</option>
+            <option value="US">美国仓 (US)</option>
+            <option value="CN">中国仓 (CN)</option>
+          </select>
+          <button type="submit" class="filter-btn primary">查询</button>
+          <button type="button" class="filter-btn" @click="resetFilters">重置</button>
+        </form>
+      </search>
+
       <div tabindex="0" role="region" aria-label="仓库作业订单表格" class="table-scroll-region">
         <el-table :data="orders" stripe border size="small">
           <el-table-column prop="order_no" label="订单号" width="175" fixed />
@@ -62,13 +87,22 @@
                 推进至：{{ nextStepInfo(row.logistics_status).label }}
               </el-button>
               <el-tag v-else size="small" type="success">已送达完结</el-tag>
-              <el-button size="small" plain style="margin-left: 6px" @click="openWeighDialog(row)">
+              <el-button
+                size="small"
+                plain
+                style="margin-left: 6px"
+                :class="{ 'is-soft-disabled': row.logistics_status === 'DELIVERED' }"
+                :aria-disabled="row.logistics_status === 'DELIVERED' ? 'true' : undefined"
+                @click="openWeighDialog(row)"
+              >
                 称重
               </el-button>
               <el-button
                 size="small"
                 :type="row.customs_abnormal ? 'info' : 'danger'"
                 plain
+                :class="{ 'is-soft-disabled': row.logistics_status === 'DELIVERED' }"
+                :aria-disabled="row.logistics_status === 'DELIVERED' ? 'true' : undefined"
                 @click="openAbnormalDialog(row)"
               >
                 {{ row.customs_abnormal ? '解除异常' : '清关异常' }}
@@ -187,6 +221,10 @@ const STEPS = [
 ];
 
 const orders = ref([]);
+const filters = reactive({
+  keyword: '',
+  warehouseCode: ''
+});
 const saving = ref(false);
 const weighVisible = ref(false);
 const abnormalVisible = ref(false);
@@ -219,8 +257,17 @@ function nextStepInfo(code) {
 }
 
 async function loadOrders() {
-  const resp = await api.get('/orders');
+  const params = {};
+  if (filters.keyword) params.keyword = filters.keyword;
+  if (filters.warehouseCode) params.warehouseCode = filters.warehouseCode;
+  const resp = await api.get('/orders', { params });
   orders.value = resp.data.data || [];
+}
+
+async function resetFilters() {
+  filters.keyword = '';
+  filters.warehouseCode = '';
+  await loadOrders();
 }
 
 async function advanceOneStep(row) {
@@ -235,6 +282,10 @@ async function advanceOneStep(row) {
 }
 
 function openWeighDialog(row) {
+  if (row.logistics_status === 'DELIVERED') {
+    ElMessage.info('该订单已送达完结，禁止重复称重修改运费');
+    return;
+  }
   weighForm.orderId = row.id;
   weighForm.declaredValueText = row.declared_value_text;
   weighForm.actualWeight = row.actual_weight;
@@ -262,6 +313,10 @@ async function submitWeigh() {
 }
 
 function openAbnormalDialog(row) {
+  if (row.logistics_status === 'DELIVERED') {
+    ElMessage.info('该订单已送达完结，不可再修改清关异常状态');
+    return;
+  }
   abnormalForm.orderId = row.id;
   abnormalForm.abnormal = !row.customs_abnormal;
   abnormalForm.note = row.customs_abnormal_note || '';

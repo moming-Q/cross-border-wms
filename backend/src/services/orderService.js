@@ -34,7 +34,19 @@ const SELLER_FORBIDDEN_FIELDS = [
   'tax_total',
   'stockOverride',
   'inventory',
-  'warehouseStock'
+  'warehouseStock',
+  'warehouseCode',
+  'warehouse_code',
+  'shippingFee',
+  'shipping_fee',
+  'isRisk',
+  'is_risk',
+  'logisticsStatus',
+  'logistics_status',
+  'riskHandleStatus',
+  'risk_handle_status',
+  'customsAbnormal',
+  'customs_abnormal'
 ];
 
 export function isUsDestination(destCountry) {
@@ -86,16 +98,17 @@ function enrichOrderRow(db, row, todayReplenishMap, inventoryByProduct) {
   const usSuggestedReplenishment =
     usSaved !== undefined ? usSaved : inv.US < safety ? safety - inv.US : 0;
 
-  // 统计该订单收货地址 24h 内不同买家数（用于运营端可视化解释）
-  const cutoff = formatSqlTimeCN(new Date(Date.now() - RISK_WINDOW_HOURS * 3600 * 1000));
+  // 统计截至该订单创建时间前 24h 窗口内同收货地址不同买家数（大小写不敏感，且不随演示时间推移失真）
   const distinctRow = toPlain(
     db
       .prepare(
-        `SELECT COUNT(DISTINCT buyer_account) AS cnt
+        `SELECT COUNT(DISTINCT LOWER(TRIM(buyer_account))) AS cnt
          FROM orders
-         WHERE normalized_address = ? AND created_at >= ?`
+         WHERE normalized_address = ?
+           AND created_at >= datetime(?, '-' || ? || ' hours')
+           AND created_at <= ?`
       )
-      .get(row.normalized_address, cutoff)
+      .get(row.normalized_address, row.created_at, RISK_WINDOW_HOURS, row.created_at)
   );
 
   return {
@@ -200,9 +213,13 @@ export async function createOrder(db, user, payload, requestId) {
 
   if (!Number.isInteger(productId) || productId <= 0) throw badRequest('商品 ID 无效');
   if (!Number.isInteger(quantity) || quantity <= 0) throw badRequest('购买数量必须为大于 0 的整数');
+  if (quantity > 100000) throw badRequest('单笔购买数量不得超过 100000');
   if (!buyerAccount) throw badRequest('买家账号不能为空');
+  if (buyerAccount.length > 64) throw badRequest('买家账号长度不得超过 64 个字符');
   if (!shippingAddress) throw badRequest('收货地址不能为空');
+  if (shippingAddress.length > 255) throw badRequest('收货地址长度不得超过 255 个字符');
   if (!destCountry) throw badRequest('目的国不能为空');
+  if (destCountry.length > 64) throw badRequest('目的国长度不得超过 64 个字符');
 
   const product = toPlain(db.prepare('SELECT * FROM products WHERE id = ?').get(productId));
   if (!product) throw notFound('指定商品不存在');
@@ -210,8 +227,8 @@ export async function createOrder(db, user, payload, requestId) {
   const declaredValueRaw =
     payload.declaredValue ?? payload.declared_value ?? round2(centsToYuan(product.declared_value_cents) * quantity);
   const declaredValue = round2(declaredValueRaw);
-  if (!Number.isFinite(declaredValue) || declaredValue <= 0) {
-    throw badRequest('申报价值必须为大于 0 的合法数字');
+  if (!Number.isFinite(declaredValue) || declaredValue <= 0 || declaredValue > 10000000) {
+    throw badRequest('申报价值必须为大于 0 且不超过 10000000 元的合法数字');
   }
 
   const freight = calculateFreight({
@@ -250,12 +267,12 @@ export async function createOrder(db, user, payload, requestId) {
       throw conflict('并发扣减库存失败，事务已回滚，两仓库存均保持不变');
     }
 
-    // 24 小时风险地址判定：同收货地址 24h 内出现第 3 个不同买家起标风险（第 2 个不标），且不自动取消
+    // 24 小时风险地址判定：同收货地址 24h 内出现第 3 个不同买家起标风险（第 2 个不标），大小写不敏感且不自动取消
     const cutoff = formatSqlTimeCN(new Date(Date.now() - RISK_WINDOW_HOURS * 3600 * 1000));
     const existingBuyers = toPlainList(
       db
         .prepare(
-          `SELECT DISTINCT buyer_account
+          `SELECT DISTINCT LOWER(TRIM(buyer_account)) AS buyer_account
            FROM orders
            WHERE normalized_address = ? AND created_at >= ?`
         )
@@ -411,6 +428,9 @@ export function handleRiskOrder(db, user, orderId, payload) {
 
   if (action === RISK_STATUS.NEED_INFO && !remark) {
     throw badRequest('选择「要求补充说明」时，请填写具体需要补充的说明内容');
+  }
+  if (remark.length > 500) {
+    throw badRequest('风控处置备注长度不得超过 500 个字符');
   }
 
   const order = getOrderById(db, orderId);

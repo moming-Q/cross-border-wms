@@ -99,6 +99,31 @@
         </el-button>
       </div>
 
+      <search>
+        <form class="filter-bar" aria-label="卖家发货单筛选" @submit.prevent="loadOrdersOnly">
+          <label for="seller-order-kw" style="font-size: 13px; color: #475569">关键词：</label>
+          <input
+            id="seller-order-kw"
+            v-model.trim="filters.keyword"
+            name="keyword"
+            type="search"
+            class="filter-input"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="订单号 / 买家账号 / SKU / 地址"
+          />
+          <label for="seller-order-wh" style="font-size: 13px; color: #475569">发货仓：</label>
+          <select id="seller-order-wh" v-model="filters.warehouseCode" name="warehouseCode" class="filter-select">
+            <option value="">全部仓库 (CN / US)</option>
+            <option value="US">美国仓 (US)</option>
+            <option value="CN">中国仓 (CN)</option>
+          </select>
+          <button type="submit" class="filter-btn primary">查询</button>
+          <button type="button" class="filter-btn" @click="resetFilters">重置</button>
+        </form>
+      </search>
+
       <div tabindex="0" role="region" aria-label="卖家发货单列表" class="table-scroll-region">
         <el-table :data="orders" stripe border size="small">
           <el-table-column prop="order_no" label="订单号" width="175" fixed />
@@ -205,7 +230,7 @@
                 :min="1"
                 :max="999"
                 style="width: 100%"
-                @change="refreshPreview"
+                @change="onQuantityChange"
               />
             </el-form-item>
           </el-col>
@@ -373,6 +398,10 @@ import api, { downloadCsvWithAuth } from '../api/client.js';
 
 const products = ref([]);
 const orders = ref([]);
+const filters = reactive({
+  keyword: '',
+  warehouseCode: ''
+});
 const createVisible = ref(false);
 const submitting = ref(false);
 const preview = ref(null);
@@ -395,14 +424,36 @@ const orderForm = reactive({
 const usLowCount = computed(() => products.value.filter((p) => p.usBelowSafety).length);
 const riskOrderCount = computed(() => orders.value.filter((o) => o.is_risk).length);
 
+function buildOrderQueryParams() {
+  const params = {};
+  if (filters.keyword) params.keyword = filters.keyword;
+  if (filters.warehouseCode) params.warehouseCode = filters.warehouseCode;
+  return params;
+}
+
+async function loadOrdersOnly() {
+  const oResp = await api.get('/orders', { params: buildOrderQueryParams() });
+  orders.value = oResp.data.data || [];
+}
+
+async function resetFilters() {
+  filters.keyword = '';
+  filters.warehouseCode = '';
+  await loadOrdersOnly();
+}
+
 async function loadData() {
-  const [pResp, oResp] = await Promise.all([api.get('/products'), api.get('/orders')]);
+  const [pResp, oResp] = await Promise.all([
+    api.get('/products'),
+    api.get('/orders', { params: buildOrderQueryParams() })
+  ]);
   products.value = pResp.data.data || [];
   orders.value = oResp.data.data || [];
 }
 
 function openCreateDialog(product = null) {
   const target = product || products.value[0];
+  orderForm.quantity = 1;
   if (target) {
     orderForm.productId = target.id;
     orderForm.declaredValue = target.declaredValue;
@@ -411,7 +462,6 @@ function openCreateDialog(product = null) {
     orderForm.widthCm = target.defaultWidthCm;
     orderForm.heightCm = target.defaultHeightCm;
   }
-  orderForm.quantity = 1;
   createVisible.value = true;
   refreshPreview();
 }
@@ -419,11 +469,19 @@ function openCreateDialog(product = null) {
 function onProductChange() {
   const target = products.value.find((p) => p.id === orderForm.productId);
   if (target) {
-    orderForm.declaredValue = target.declaredValue;
+    orderForm.declaredValue = Number((target.declaredValue * (orderForm.quantity || 1)).toFixed(2));
     orderForm.actualWeight = target.defaultWeightKg;
     orderForm.lengthCm = target.defaultLengthCm;
     orderForm.widthCm = target.defaultWidthCm;
     orderForm.heightCm = target.defaultHeightCm;
+  }
+  refreshPreview();
+}
+
+function onQuantityChange() {
+  const target = products.value.find((p) => p.id === orderForm.productId);
+  if (target && Number.isFinite(orderForm.quantity) && orderForm.quantity > 0) {
+    orderForm.declaredValue = Number((target.declaredValue * orderForm.quantity).toFixed(2));
   }
   refreshPreview();
 }

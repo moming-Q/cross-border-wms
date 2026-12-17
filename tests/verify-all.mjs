@@ -525,6 +525,174 @@ try {
     return '卖家/仓库触发补货与重置均40301，生产环境重置40301，开发环境运营重置200，查看200';
   });
 
+  // TC-17: 安全漏洞防护深化（HTTP安全头、批量赋值与商品/订单主记录篡改拦截、CSV公式注入中和）
+  await runCase('TC-17', '安全深度防护：HTTP安全响应头、越权批量赋值/改商品拦截40301、CSV公式注入(=SUM)中和防护', async () => {
+    // 1. HTTP 安全响应头与隐藏 X-Powered-By
+    const healthRes = await req('GET', '/health');
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(healthRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(healthRes.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(healthRes.headers.get('x-powered-by'), null);
+
+    // 2. 卖家越权批量赋值（强行指定分仓/运费/风控）与直接改商品/改订单拦截
+    const ma1 = await req('POST', '/orders', {
+      token: sellerToken,
+      body: {
+        productId: skuStd.id,
+        quantity: 1,
+        destCountry: 'US',
+        buyerAccount: 'ma_buyer',
+        shippingAddress: '10 Mass Assign Way, US',
+        warehouseCode: 'CN',
+        shippingFee: 0.01
+      }
+    });
+    assert.equal(ma1.status, 403);
+    assert.equal(ma1.json.code, 40301);
+
+    const modProd = await req('PATCH', '/products/1', { token: sellerToken, body: { safetyStock: 0 } });
+    assert.equal(modProd.status, 403);
+    assert.equal(modProd.json.code, 40301);
+
+    const modOrd = await req('PUT', '/orders/1', { token: sellerToken, body: { shipping_fee: 0 } });
+    assert.equal(modOrd.status, 403);
+    assert.equal(modOrd.json.code, 40301);
+
+    // 3. CSV 公式注入防护（CWE-1236）
+    const injOrder = await req('POST', '/orders', {
+      token: sellerToken,
+      body: {
+        productId: skuStd.id,
+        quantity: 1,
+        destCountry: 'US',
+        buyerAccount: 'csv_guard_buyer',
+        shippingAddress: '=SUM(1,1)',
+        declaredValue: 100,
+        actualWeight: 1,
+        lengthCm: 10,
+        widthCm: 10,
+        heightCm: 10
+      }
+    });
+    assert.equal(injOrder.status, 201);
+    const injOrderNo = injOrder.json.data.order_no;
+
+    const csvRes = await req('GET', '/exports/orders', { token: sellerToken, expectRaw: true });
+    assert.equal(csvRes.status, 200);
+    const lines = csvRes.text.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+    const header = parseCsvLine(lines[0]);
+    const iOrderNo = header.indexOf('订单号');
+    const iAddr = header.indexOf('收货地址');
+    const iDeclared = header.indexOf('申报价值(元)');
+    const targetRow = lines.slice(1).map(parseCsvLine).find((r) => r[iOrderNo] === injOrderNo);
+    assert.ok(targetRow, 'CSV 应包含公式注入测试订单');
+    assert.equal(targetRow[iAddr], "'=SUM(1,1)", '以 = 开头的危险地址文本应前置单引号中和');
+    assert.equal(targetRow[iDeclared], '100.00', '纯数字金额不得被误加单引号');
+    return '安全头齐全、批量赋值/改商品/改订单均40301、=SUM公式注入成功中和为单引号前缀';
+  });
+
+  // TC-18: 状态终态锁、大小写不敏感风控去重与输入上界校验
+  await runCase('TC-18', '边界健壮性：已送达终态禁称重/禁改异常40901、买家大小写去重风控、输入上界40001校验', async () => {
+    // 1. 核验预置 3 买家同址订单按订单自身24h窗口计数精确递增（1 -> 2 -> 3，且不随时间过期失真）
+    const allOrders = (await req('GET', '/orders', { token: operatorToken })).json.data;
+    const oAlpha = allOrders.find((o) => o.order_no === 'ORD-20261210-0002');
+    const oBeta = allOrders.find((o) => o.order_no === 'ORD-20261210-0003');
+    const oGamma = allOrders.find((o) => o.order_no === 'ORD-20261210-0004');
+    assert.equal(oAlpha.address_distinct_buyers_24h, 1);
+    assert.equal(oBeta.address_distinct_buyers_24h, 2);
+    assert.equal(oGamma.address_distinct_buyers_24h, 3);
+
+    // 2. 大小写不敏感买家去重：Case_Buyer_1 与 case_buyer_1 计为同 1 位买家，直到第 3 位不同买家才标风险
+    const caseAddr = '77 Case Insensitive Ave, Portland, OR, US';
+    const postCaseOrder = (buyer) =>
+      req('POST', '/orders', {
+        token: sellerToken,
+        body: {
+          productId: skuStd.id,
+          quantity: 1,
+          destCountry: 'US',
+          buyerAccount: buyer,
+          shippingAddress: caseAddr,
+          declaredValue: 100,
+          actualWeight: 1,
+          lengthCm: 10,
+          widthCm: 10,
+          heightCm: 10
+        }
+      });
+    const c1 = await postCaseOrder('Case_Buyer_1');
+    const c2 = await postCaseOrder('case_buyer_1');
+    const c3 = await postCaseOrder('CASE_BUYER_2');
+    const c4 = await postCaseOrder('case_buyer_3');
+    assert.equal(c1.json.data.is_risk, false);
+    assert.equal(c2.json.data.is_risk, false);
+    assert.equal(c2.json.data.address_distinct_buyers_24h, 1);
+    assert.equal(c3.json.data.is_risk, false);
+    assert.equal(c3.json.data.address_distinct_buyers_24h, 2);
+    assert.equal(c4.json.data.is_risk, true);
+    assert.equal(c4.json.data.address_distinct_buyers_24h, 3);
+
+    // 3. 将 c1 推进至 DELIVERED 终态后，禁止重复称重或修改清关异常
+    const deliveredId = c1.json.data.id;
+    const seq = ['PICKED', 'PACKED', 'COLLECTED', 'DOMESTIC', 'CUSTOMS', 'LAST_MILE', 'DELIVERED'];
+    for (const nextStatus of seq) {
+      const adv = await req('PATCH', `/orders/${deliveredId}/weigh-and-advance`, {
+        token: warehouseToken,
+        body: { nextStatus }
+      });
+      assert.equal(adv.status, 200);
+    }
+    const reWeigh = await req('PATCH', `/orders/${deliveredId}/weigh-and-advance`, {
+      token: warehouseToken,
+      body: { actualWeight: 50 }
+    });
+    assert.equal(reWeigh.status, 409);
+    assert.equal(reWeigh.json.code, 40901);
+
+    const postAbnormal = await req('PATCH', `/orders/${deliveredId}/customs-abnormal`, {
+      token: warehouseToken,
+      body: { abnormal: true, note: '送达后异常测试' }
+    });
+    assert.equal(postAbnormal.status, 409);
+    assert.equal(postAbnormal.json.code, 40901);
+
+    // 4. 极端输入上界校验 -> 40001
+    const overQty = await req('POST', '/orders', {
+      token: sellerToken,
+      body: {
+        productId: skuStd.id,
+        quantity: 999999,
+        destCountry: 'US',
+        buyerAccount: 'bound_u',
+        shippingAddress: 'bound addr',
+        declaredValue: 100
+      }
+    });
+    assert.equal(overQty.status, 400);
+    assert.equal(overQty.json.code, 40001);
+
+    const overWeight = await req('POST', '/orders', {
+      token: sellerToken,
+      body: {
+        productId: skuStd.id,
+        quantity: 1,
+        destCountry: 'US',
+        buyerAccount: 'bound_u',
+        shippingAddress: 'bound addr',
+        declaredValue: 100,
+        actualWeight: 99999,
+        lengthCm: 10,
+        widthCm: 10,
+        heightCm: 10
+      }
+    });
+    assert.equal(overWeight.status, 400);
+    assert.equal(overWeight.json.code, 40001);
+
+    return '24h窗口计数1->2->3准确、大小写去重精准、已送达禁改40901、极端上界40001拦截';
+  });
+
   const passed = results.filter((r) => r.status === 'PASS').length;
   const failed = results.filter((r) => r.status === 'FAIL').length;
   console.log(`\n==================== SUMMARY: ${passed}/${results.length} PASSED, ${failed} FAILED ====================`);

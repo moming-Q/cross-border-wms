@@ -17,6 +17,9 @@ export function createAuthRouter(db) {
       if (!username || !password) {
         throw badRequest('请输入用户名和密码');
       }
+      if (username.length > 64 || password.length > 128) {
+        throw badRequest('用户名或密码长度超出限制');
+      }
 
       const user = toPlain(db.prepare('SELECT * FROM users WHERE username = ?').get(username));
       if (!user || !bcrypt.compareSync(password, user.password_hash)) {

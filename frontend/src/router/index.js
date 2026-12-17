@@ -7,12 +7,14 @@ import WarehouseWorkspace from '../views/WarehouseWorkspace.vue';
 import OperatorWorkspace from '../views/OperatorWorkspace.vue';
 import ReplenishmentView from '../views/ReplenishmentView.vue';
 
+const APP_TITLE_SUFFIX = '跨境电商智能仓储与物流系统';
+
 const routes = [
   {
     path: '/login',
     name: 'Login',
     component: LoginView,
-    meta: { public: true }
+    meta: { public: true, title: '账号登录' }
   },
   {
     path: '/',
@@ -23,25 +25,25 @@ const routes = [
         path: 'seller',
         name: 'SellerWorkspace',
         component: SellerWorkspace,
-        meta: { roles: ['SELLER'] }
+        meta: { roles: ['SELLER'], title: '卖家工作台' }
       },
       {
         path: 'warehouse',
         name: 'WarehouseWorkspace',
         component: WarehouseWorkspace,
-        meta: { roles: ['WAREHOUSE'] }
+        meta: { roles: ['WAREHOUSE'], title: '仓库作业工作台' }
       },
       {
         path: 'operator',
         name: 'OperatorWorkspace',
         component: OperatorWorkspace,
-        meta: { roles: ['OPERATOR'] }
+        meta: { roles: ['OPERATOR'], title: '运营风控工作台' }
       },
       {
         path: 'replenishment',
         name: 'ReplenishmentView',
         component: ReplenishmentView,
-        meta: { roles: ['SELLER', 'WAREHOUSE', 'OPERATOR'] }
+        meta: { roles: ['SELLER', 'WAREHOUSE', 'OPERATOR'], title: '云端分仓补货中心' }
       }
     ]
   },
@@ -64,6 +66,11 @@ router.beforeEach((to) => {
     return getDefaultHomeByRole(authState.user.role);
   }
   return true;
+});
+
+router.afterEach((to) => {
+  const pageTitle = to.meta?.title;
+  document.title = pageTitle ? `${pageTitle} | ${APP_TITLE_SUFFIX}` : APP_TITLE_SUFFIX;
 });
 
 export default router;

@@ -17,6 +17,9 @@ export function calculateFreight({ actualWeight, lengthCm, widthCm, heightCm }) 
   if (![aw, l, w, h].every((n) => Number.isFinite(n) && n > 0)) {
     throw badRequest('实重与长、宽、高（厘米）均须为大于 0 的合法数字');
   }
+  if (aw > 10000 || l > 1000 || w > 1000 || h > 1000) {
+    throw badRequest('实重不得超过 10000kg，长、宽、高均不得超过 1000cm');
+  }
 
   const volumetricWeight = (l * w * h) / VOLUMETRIC_DIVISOR;
   const chargeableWeight = Math.max(aw, volumetricWeight);
