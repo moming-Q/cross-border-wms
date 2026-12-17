@@ -3,7 +3,7 @@
 - **课程**：软件工程导论实验（软件学院 2025 级大二四人小组项目）
 - **选题编号**：项目 22 — 《跨境电商智能仓储与物流系统》
 - **班型与标准**：普通班，**全面对标拔尖班要求**（8 项基础功能 + 4 项拔尖进阶功能 + **18 组**自动化验收测试集 + 4 份带嵌入式工程图的国标 `.docx` 成品报告 + 华为云北京四区免费额度双函数实机直调）
-- **仓库地址**：`https://github.com/moming-Q/cross-border-wms.git`（终期封板里程碑：`v1.1-final`；初始基线：`v1.0-baseline`）
+- **仓库地址**：`https://github.com/moming-Q/cross-border-wms.git`（格式精修与全量复核封板：`v1.2-final`；安全加固里程碑：`v1.1-final`；初始基线：`v1.0-baseline`）
 
 ---
 
@@ -98,7 +98,8 @@ cross-border-wms/
 │   └── test-cases-15.md              # 18 组输入与期望输出标准对照表
 ├── scripts/
 │   ├── render-diagrams.ps1           # 生成 6 张高分辨率工程图（甘特图/DFD/架构/ER/时序/状态机）
-│   └── build-reports.mjs             # 基于学校原空白模板一键生成 4 份图文 .docx + 组队 .xlsx
+│   ├── build-reports.mjs             # 基于学校原空白模板一键生成 4 份图文国标 .docx + 组队 .xlsx
+│   └── update-toc-wps.ps1            # 调用本机 WPS / Word COM 一键刷新 4 份 .docx 实时目录页码
 └── docs/
     ├── 00-AI统一进度交接说明.md       # 全组冻结契约与 AI 统一上下文
     ├── 01-四人分工职责与工作流程.md   # 四人分工、互查机制与 AI 审查规范
@@ -115,9 +116,10 @@ cross-border-wms/
 
 ## 六、重新生成工程图表与 4 份国标 `.docx` / 组队 `.xlsx`
 
-队友修改 `docs/final/` 下的 Markdown 报告后，可在根目录一键重新渲染工程图并导出最新 Word / Excel 成品（只读复用上级目录空白模板，绝不改动原模板）：
+队友修改 `docs/final/` 下的 Markdown 报告后，可在根目录一键重新渲染工程图、导出最新 Word / Excel 成品并刷新实时目录页码（只读复用上级目录空白模板，绝不改动原模板）：
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/render-diagrams.ps1
 cd scripts; npm install
 cd ..; node scripts/build-reports.mjs
+powershell -ExecutionPolicy Bypass -File scripts/update-toc-wps.ps1
 ```

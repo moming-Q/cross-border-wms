@@ -46,5 +46,5 @@
    ```powershell
    node backend/src/scripts/test-huawei-cloud.mjs
    ```
-   看到两支函数均返回 `[LIVE HUAWEI CLOUD PASS]` 后，重启后端 `cd backend && npm run dev`，页面顶栏即显示绿色徽章 **`华为云 FunctionGraph 真实云端 (cn-north-4)`**！
+   看到两支函数均返回 `[LIVE HUAWEI CLOUD PASS]` 后，重启后端 `cd backend; npm run dev`，页面顶栏即显示绿色徽章 **`华为云 FunctionGraph 真实云端 (cn-north-4)`**！
 4. 安全复检：执行 `git status`，确认 `.env` **完全不可见**。

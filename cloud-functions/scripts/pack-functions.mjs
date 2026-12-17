@@ -18,7 +18,7 @@ for (const fnName of functions) {
     fs.unlinkSync(outZip);
   }
   // 使用 Windows PowerShell 内置 Compress-Archive 零依赖打包（仅包含 index.js 与 package.json）
-  const psCmd = `Compress-Archive -Path '${path.join(srcDir, 'index.js')}','${path.join(srcDir, 'package.json')}' -DestinationPath '${outZip}' -Force`;
+  const psCmd = `$ProgressPreference='SilentlyContinue'; Compress-Archive -Path '${path.join(srcDir, 'index.js')}','${path.join(srcDir, 'package.json')}' -DestinationPath '${outZip}' -Force`;
   execFileSync('powershell', ['-NoProfile', '-Command', psCmd], { stdio: 'inherit' });
   const stat = fs.statSync(outZip);
   console.log(`[OK] Packed ${fnName} -> ${outZip} (${stat.size} bytes)`);
