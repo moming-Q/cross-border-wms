@@ -1,11 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { authState, getDefaultHomeByRole } from '../stores/auth.js';
-import LoginView from '../views/LoginView.vue';
 import MainLayout from '../layouts/MainLayout.vue';
-import SellerWorkspace from '../views/SellerWorkspace.vue';
-import WarehouseWorkspace from '../views/WarehouseWorkspace.vue';
-import OperatorWorkspace from '../views/OperatorWorkspace.vue';
-import ReplenishmentView from '../views/ReplenishmentView.vue';
 
 const APP_TITLE_SUFFIX = '跨境电商智能仓储与物流系统';
 
@@ -13,7 +8,7 @@ const routes = [
   {
     path: '/login',
     name: 'Login',
-    component: LoginView,
+    component: () => import('../views/LoginView.vue'),
     meta: { public: true, title: '账号登录' }
   },
   {
@@ -24,25 +19,25 @@ const routes = [
       {
         path: 'seller',
         name: 'SellerWorkspace',
-        component: SellerWorkspace,
+        component: () => import('../views/SellerWorkspace.vue'),
         meta: { roles: ['SELLER'], title: '卖家工作台' }
       },
       {
         path: 'warehouse',
         name: 'WarehouseWorkspace',
-        component: WarehouseWorkspace,
+        component: () => import('../views/WarehouseWorkspace.vue'),
         meta: { roles: ['WAREHOUSE'], title: '仓库作业工作台' }
       },
       {
         path: 'operator',
         name: 'OperatorWorkspace',
-        component: OperatorWorkspace,
+        component: () => import('../views/OperatorWorkspace.vue'),
         meta: { roles: ['OPERATOR'], title: '运营风控工作台' }
       },
       {
         path: 'replenishment',
         name: 'ReplenishmentView',
-        component: ReplenishmentView,
+        component: () => import('../views/ReplenishmentView.vue'),
         meta: { roles: ['SELLER', 'WAREHOUSE', 'OPERATOR'], title: '云端分仓补货中心' }
       }
     ]

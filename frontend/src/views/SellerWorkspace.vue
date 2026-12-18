@@ -8,6 +8,22 @@
       title="卖家权限边界：可查看 CN/US 两仓库存、创建发货单、下载费用明细与导出报表；严禁修改税率与库存，运费与税费严格分列展示。"
     />
 
+    <el-alert
+      v-if="loadError"
+      type="error"
+      :closable="false"
+      show-icon
+      title="数据加载失败"
+      :description="loadError"
+      style="margin-bottom: 16px"
+    >
+      <template #default>
+        <el-button size="small" type="danger" :loading="loading" @click="loadData">
+          重试加载
+        </el-button>
+      </template>
+    </el-alert>
+
     <div class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label">商品 SKU 总数</div>
@@ -34,13 +50,32 @@
           <el-tag size="small" type="info">卖家不可修改库存</el-tag>
         </h3>
         <div style="display: flex; gap: 10px">
-          <el-button type="primary" @click="openCreateDialog()">+ 创建发货单</el-button>
-          <el-button @click="loadData">刷新数据</el-button>
+          <el-button
+            type="primary"
+            :disabled="isBusy || products.length === 0"
+            @click="openCreateDialog()"
+          >
+            + 创建发货单
+          </el-button>
+          <el-button
+            :loading="loading"
+            :disabled="loading || submitting"
+            @click="loadData"
+          >
+            刷新数据
+          </el-button>
         </div>
       </div>
 
       <div tabindex="0" role="region" aria-label="双仓库存表格" class="table-scroll-region">
-        <el-table :data="products" stripe border size="small">
+        <el-table
+          v-loading="loading"
+          :data="products"
+          stripe
+          border
+          size="small"
+          empty-text="暂无商品数据"
+        >
           <el-table-column prop="sku" label="商品 SKU" width="160" fixed />
           <el-table-column prop="name" label="商品名称" min-width="160" />
           <el-table-column label="默认申报价值(元)" width="140" align="right">
@@ -79,7 +114,13 @@
           </el-table-column>
           <el-table-column label="快捷下单" width="110" align="center" fixed="right">
             <template #default="{ row }">
-              <el-button size="small" type="primary" link @click="openCreateDialog(row)">
+              <el-button
+                size="small"
+                type="primary"
+                link
+                :disabled="isBusy"
+                @click="openCreateDialog(row)"
+              >
                 选此商品下单
               </el-button>
             </template>
@@ -94,7 +135,13 @@
         <h3 class="panel-title">
           <span>发货单与费用明细（运费 / 税费严格分列）</span>
         </h3>
-        <el-button type="success" plain @click="exportAllOrders">
+        <el-button
+          type="success"
+          plain
+          :loading="exportingAll"
+          :disabled="exportingAll || exportingFeeId !== null || loading"
+          @click="exportAllOrders"
+        >
           导出订单与风险/分仓补货报表 (CSV)
         </el-button>
       </div>
@@ -119,13 +166,20 @@
             <option value="US">美国仓 (US)</option>
             <option value="CN">中国仓 (CN)</option>
           </select>
-          <button type="submit" class="filter-btn primary">查询</button>
-          <button type="button" class="filter-btn" @click="resetFilters">重置</button>
+          <button type="submit" class="filter-btn primary" :disabled="ordersLoading || loading">查询</button>
+          <button type="button" class="filter-btn" :disabled="ordersLoading || loading" @click="resetFilters">重置</button>
         </form>
       </search>
 
       <div tabindex="0" role="region" aria-label="卖家发货单列表" class="table-scroll-region">
-        <el-table :data="orders" stripe border size="small">
+        <el-table
+          v-loading="loading || ordersLoading"
+          :data="orders"
+          stripe
+          border
+          size="small"
+          empty-text="暂无匹配的发货单数据"
+        >
           <el-table-column prop="order_no" label="订单号" width="175" fixed />
           <el-table-column prop="buyer_account" label="买家账号" width="125" />
           <el-table-column prop="dest_country" label="目的国" width="80" align="center" />
@@ -189,7 +243,14 @@
               <el-button size="small" type="primary" link @click="openFeeDetail(row)">
                 明细
               </el-button>
-              <el-button size="small" type="success" link @click="downloadSingleFee(row)">
+              <el-button
+                size="small"
+                type="success"
+                link
+                :loading="exportingFeeId === row.id"
+                :disabled="exportingFeeId !== null || exportingAll"
+                @click="downloadSingleFee(row)"
+              >
                 下载CSV
               </el-button>
             </template>
@@ -199,10 +260,23 @@
     </section>
 
     <!-- 创建发货单弹窗 -->
-    <el-dialog v-model="createVisible" title="创建跨境发货单" width="640px" destroy-on-close>
+    <el-dialog
+      v-model="createVisible"
+      title="创建跨境发货单"
+      width="640px"
+      destroy-on-close
+      :close-on-click-modal="!submitting"
+      :close-on-press-escape="!submitting"
+      :show-close="!submitting"
+    >
       <el-form :model="orderForm" label-width="115px">
         <el-form-item label="选择商品" required>
-          <el-select v-model="orderForm.productId" style="width: 100%" @change="onProductChange">
+          <el-select
+            v-model="orderForm.productId"
+            style="width: 100%"
+            :disabled="submitting"
+            @change="onProductChange"
+          >
             <el-option
               v-for="p in products"
               :key="p.id"
@@ -215,7 +289,12 @@
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="目的国" required>
-              <el-select v-model="orderForm.destCountry" style="width: 100%" @change="refreshPreview">
+              <el-select
+                v-model="orderForm.destCountry"
+                style="width: 100%"
+                :disabled="submitting"
+                @change="refreshPreview"
+              >
                 <el-option label="美国 (US)" value="US" />
                 <el-option label="英国 (UK)" value="UK" />
                 <el-option label="德国 (DE)" value="DE" />
@@ -230,6 +309,7 @@
                 :min="1"
                 :max="999"
                 style="width: 100%"
+                :disabled="submitting"
                 @change="onQuantityChange"
               />
             </el-form-item>
@@ -239,7 +319,7 @@
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="买家账号" required>
-              <el-input v-model.trim="orderForm.buyerAccount" placeholder="如 buyer_01" />
+              <el-input v-model.trim="orderForm.buyerAccount" placeholder="如 buyer_01" :disabled="submitting" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -250,6 +330,7 @@
                 :precision="2"
                 :step="10"
                 style="width: 100%"
+                :disabled="submitting"
               />
             </el-form-item>
           </el-col>
@@ -259,6 +340,7 @@
           <el-input
             v-model.trim="orderForm.shippingAddress"
             placeholder="同地址 24 小时内出现第 3 个不同买家将自动标为风险订单"
+            :disabled="submitting"
           />
         </el-form-item>
 
@@ -271,6 +353,7 @@
                 :precision="2"
                 :controls="false"
                 style="width: 100%"
+                :disabled="submitting"
                 @change="refreshPreview"
               />
             </el-form-item>
@@ -282,6 +365,7 @@
                 :min="1"
                 :controls="false"
                 style="width: 100%"
+                :disabled="submitting"
                 @change="refreshPreview"
               />
             </el-form-item>
@@ -293,6 +377,7 @@
                 :min="1"
                 :controls="false"
                 style="width: 100%"
+                :disabled="submitting"
                 @change="refreshPreview"
               />
             </el-form-item>
@@ -304,6 +389,7 @@
                 :min="1"
                 :controls="false"
                 style="width: 100%"
+                :disabled="submitting"
                 @change="refreshPreview"
               />
             </el-form-item>
@@ -311,7 +397,21 @@
         </el-row>
       </el-form>
 
-      <!-- 智能分仓与费用分列预览 -->
+      <!-- 智能分仓与费用分列预览（含并发竞态保护） -->
+      <div v-if="previewLoading" style="margin: 12px 0; display: flex; align-items: center; gap: 6px; color: #475569; font-size: 13px">
+        <el-icon class="is-loading"><Loading /></el-icon>
+        <span>正在计算费用和分仓建议...</span>
+      </div>
+
+      <el-alert
+        v-if="previewError"
+        type="warning"
+        :closable="false"
+        show-icon
+        :title="previewError"
+        style="margin-bottom: 12px"
+      />
+
       <div v-if="preview" style="margin-top: 6px">
         <el-alert
           :type="preview.canOrder ? 'success' : 'error'"
@@ -347,8 +447,13 @@
       </div>
 
       <template #footer>
-        <el-button @click="createVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitOrder">
+        <el-button :disabled="submitting" @click="createVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="submitting"
+          :disabled="submitting || !orderForm.productId"
+          @click="submitOrder"
+        >
           提交发货单（调用云端算税并扣库存）
         </el-button>
       </template>
@@ -385,7 +490,14 @@
       </el-descriptions>
       <template #footer>
         <el-button @click="feeDialogVisible = false">关闭</el-button>
-        <el-button type="success" @click="downloadSingleFee(activeFeeOrder)">下载费用明细 CSV</el-button>
+        <el-button
+          type="success"
+          :loading="exportingFeeId === activeFeeOrder?.id"
+          :disabled="exportingFeeId !== null || exportingAll || !activeFeeOrder"
+          @click="downloadSingleFee(activeFeeOrder)"
+        >
+          下载费用明细 CSV
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -394,7 +506,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import api, { downloadCsvWithAuth } from '../api/client.js';
+import { Loading } from '@element-plus/icons-vue';
+import api, { downloadCsvWithAuth, extractApiErrorMessage } from '../api/client.js';
 
 const products = ref([]);
 const orders = ref([]);
@@ -402,11 +515,20 @@ const filters = reactive({
   keyword: '',
   warehouseCode: ''
 });
+const loading = ref(false);
+const ordersLoading = ref(false);
+const loadError = ref('');
 const createVisible = ref(false);
 const submitting = ref(false);
 const preview = ref(null);
+const previewLoading = ref(false);
+const previewError = ref('');
+let previewRequestId = 0;
+
 const feeDialogVisible = ref(false);
 const activeFeeOrder = ref(null);
+const exportingAll = ref(false);
+const exportingFeeId = ref(null);
 
 const orderForm = reactive({
   productId: null,
@@ -423,6 +545,7 @@ const orderForm = reactive({
 
 const usLowCount = computed(() => products.value.filter((p) => p.usBelowSafety).length);
 const riskOrderCount = computed(() => orders.value.filter((o) => o.is_risk).length);
+const isBusy = computed(() => loading.value || submitting.value);
 
 function buildOrderQueryParams() {
   const params = {};
@@ -432,8 +555,17 @@ function buildOrderQueryParams() {
 }
 
 async function loadOrdersOnly() {
-  const oResp = await api.get('/orders', { params: buildOrderQueryParams() });
-  orders.value = oResp.data.data || [];
+  if (ordersLoading.value || loading.value) return false;
+  ordersLoading.value = true;
+  try {
+    const oResp = await api.get('/orders', { params: buildOrderQueryParams() });
+    orders.value = oResp.data.data || [];
+    return true;
+  } catch {
+    return false;
+  } finally {
+    ordersLoading.value = false;
+  }
 }
 
 async function resetFilters() {
@@ -443,15 +575,27 @@ async function resetFilters() {
 }
 
 async function loadData() {
-  const [pResp, oResp] = await Promise.all([
-    api.get('/products'),
-    api.get('/orders', { params: buildOrderQueryParams() })
-  ]);
-  products.value = pResp.data.data || [];
-  orders.value = oResp.data.data || [];
+  if (loading.value) return false;
+  loading.value = true;
+  loadError.value = '';
+  try {
+    const [pResp, oResp] = await Promise.all([
+      api.get('/products'),
+      api.get('/orders', { params: buildOrderQueryParams() })
+    ]);
+    products.value = pResp.data.data || [];
+    orders.value = oResp.data.data || [];
+    return true;
+  } catch (error) {
+    loadError.value = extractApiErrorMessage(error, '卖家工作台数据加载失败，请重试。');
+    return false;
+  } finally {
+    loading.value = false;
+  }
 }
 
 function openCreateDialog(product = null) {
+  if (isBusy.value) return;
   const target = product || products.value[0];
   orderForm.quantity = 1;
   if (target) {
@@ -462,6 +606,8 @@ function openCreateDialog(product = null) {
     orderForm.widthCm = target.defaultWidthCm;
     orderForm.heightCm = target.defaultHeightCm;
   }
+  preview.value = null;
+  previewError.value = '';
   createVisible.value = true;
   refreshPreview();
 }
@@ -487,7 +633,15 @@ function onQuantityChange() {
 }
 
 async function refreshPreview() {
-  if (!orderForm.productId) return;
+  const currentRequestId = ++previewRequestId;
+  if (!orderForm.productId) {
+    preview.value = null;
+    previewLoading.value = false;
+    previewError.value = '';
+    return;
+  }
+  previewLoading.value = true;
+  previewError.value = '';
   try {
     const resp = await api.post('/orders/preview', {
       productId: orderForm.productId,
@@ -498,13 +652,32 @@ async function refreshPreview() {
       widthCm: orderForm.widthCm,
       heightCm: orderForm.heightCm
     });
-    preview.value = resp.data.data;
-  } catch {
-    preview.value = null;
+    // 仅采纳最新一次请求结果，避免并发乱序覆盖
+    if (currentRequestId === previewRequestId) {
+      preview.value = resp.data.data;
+    }
+  } catch (error) {
+    if (currentRequestId === previewRequestId) {
+      preview.value = null;
+      previewError.value = extractApiErrorMessage(error, '费用预览失败，请检查输入后重试。');
+    }
+  } finally {
+    if (currentRequestId === previewRequestId) {
+      previewLoading.value = false;
+    }
   }
 }
 
 async function submitOrder() {
+  if (submitting.value || loading.value) return;
+  if (!orderForm.productId) {
+    ElMessage.warning('请先选择商品。');
+    return;
+  }
+  if (!orderForm.buyerAccount || !orderForm.shippingAddress) {
+    ElMessage.warning('请填写买家账号和收货地址。');
+    return;
+  }
   submitting.value = true;
   try {
     const resp = await api.post('/orders', { ...orderForm });
@@ -514,6 +687,8 @@ async function submitOrder() {
     );
     createVisible.value = false;
     await loadData();
+  } catch {
+    // 错误提示已由 api 响应拦截器统一弹出
   } finally {
     submitting.value = false;
   }
@@ -525,14 +700,29 @@ function openFeeDetail(order) {
 }
 
 async function downloadSingleFee(order) {
-  if (!order) return;
-  await downloadCsvWithAuth(`/orders/${order.id}/fee-detail?format=csv`, `fee-detail-${order.order_no}.csv`);
-  ElMessage.success('已下载单笔费用明细 CSV');
+  if (!order || exportingFeeId.value !== null || exportingAll.value) return;
+  exportingFeeId.value = order.id;
+  try {
+    await downloadCsvWithAuth(`/orders/${order.id}/fee-detail?format=csv`, `fee-detail-${order.order_no}.csv`);
+    ElMessage.success('已下载单笔费用明细 CSV');
+  } catch {
+    // 错误提示已由 api 响应拦截器统一弹出
+  } finally {
+    exportingFeeId.value = null;
+  }
 }
 
 async function exportAllOrders() {
-  await downloadCsvWithAuth('/exports/orders', 'cross-border-orders-export.csv');
-  ElMessage.success('已导出订单税费、风险标记与分仓补货建议报表 CSV');
+  if (exportingAll.value || exportingFeeId.value !== null || loading.value) return;
+  exportingAll.value = true;
+  try {
+    await downloadCsvWithAuth('/exports/orders', 'cross-border-orders-export.csv');
+    ElMessage.success('已导出订单税费、风险标记与分仓补货建议报表 CSV');
+  } catch {
+    // 错误提示已由 api 响应拦截器统一弹出
+  } finally {
+    exportingAll.value = false;
+  }
 }
 
 onMounted(loadData);

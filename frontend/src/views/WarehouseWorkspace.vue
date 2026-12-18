@@ -11,7 +11,13 @@
     <section class="panel-card">
       <div class="panel-header">
         <h3 class="panel-title">仓库作业订单列表（8 步严格顺序流转）</h3>
-        <el-button @click="loadOrders">刷新作业单</el-button>
+        <el-button
+          :loading="loading"
+          :disabled="isBusy"
+          @click="loadOrders"
+        >
+          刷新作业单
+        </el-button>
       </div>
 
       <search>
@@ -34,13 +40,41 @@
             <option value="US">美国仓 (US)</option>
             <option value="CN">中国仓 (CN)</option>
           </select>
-          <button type="submit" class="filter-btn primary">查询</button>
-          <button type="button" class="filter-btn" @click="resetFilters">重置</button>
+          <button type="submit" class="filter-btn primary" :disabled="loading">查询</button>
+          <button type="button" class="filter-btn" :disabled="loading" @click="resetFilters">重置</button>
         </form>
       </search>
 
+      <el-alert
+        v-if="loadError"
+        type="error"
+        show-icon
+        :closable="false"
+        title="作业单加载失败"
+        :description="loadError"
+        style="margin-bottom: 16px"
+      >
+        <template #default>
+          <el-button
+            type="danger"
+            size="small"
+            :loading="loading"
+            @click="loadOrders"
+          >
+            重新加载
+          </el-button>
+        </template>
+      </el-alert>
+
       <div tabindex="0" role="region" aria-label="仓库作业订单表格" class="table-scroll-region">
-        <el-table :data="orders" stripe border size="small">
+        <el-table
+          v-loading="loading"
+          :data="orders"
+          stripe
+          border
+          size="small"
+          empty-text="暂无仓库作业订单"
+        >
           <el-table-column prop="order_no" label="订单号" width="175" fixed />
           <el-table-column label="发货仓" width="80" align="center">
             <template #default="{ row }">
@@ -82,6 +116,8 @@
                 v-if="nextStepInfo(row.logistics_status)"
                 size="small"
                 type="primary"
+                :loading="advancingId === row.id"
+                :disabled="isBusy"
                 @click="advanceOneStep(row)"
               >
                 推进至：{{ nextStepInfo(row.logistics_status).label }}
@@ -93,6 +129,7 @@
                 style="margin-left: 6px"
                 :class="{ 'is-soft-disabled': row.logistics_status === 'DELIVERED' }"
                 :aria-disabled="row.logistics_status === 'DELIVERED' ? 'true' : undefined"
+                :disabled="isBusy"
                 @click="openWeighDialog(row)"
               >
                 称重
@@ -103,11 +140,19 @@
                 plain
                 :class="{ 'is-soft-disabled': row.logistics_status === 'DELIVERED' }"
                 :aria-disabled="row.logistics_status === 'DELIVERED' ? 'true' : undefined"
+                :disabled="isBusy"
                 @click="openAbnormalDialog(row)"
               >
                 {{ row.customs_abnormal ? '解除异常' : '清关异常' }}
               </el-button>
-              <el-button size="small" link type="primary" @click="openTrackDrawer(row)">
+              <el-button
+                size="small"
+                link
+                type="primary"
+                :loading="trackingId === row.id"
+                :disabled="isBusy"
+                @click="openTrackDrawer(row)"
+              >
                 轨迹
               </el-button>
             </template>
@@ -117,97 +162,148 @@
     </section>
 
     <!-- 称重复核弹窗（申报价值严格只读禁用） -->
-    <el-dialog v-model="weighVisible" title="仓库拣货称重复核（申报价值只读锁定）" width="520px">
+    <el-dialog
+      v-model="weighVisible"
+      title="仓库拣货称重复核（申报价值只读锁定）"
+      width="520px"
+      :close-on-click-modal="!saving"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
+    >
       <el-form :model="weighForm" label-width="115px">
         <el-form-item label="申报价值(元)">
           <el-input :model-value="`🔒 ¥ ${weighForm.declaredValueText}（仓库人员严禁修改）`" disabled />
         </el-form-item>
         <el-form-item label="实重(kg)" required>
-          <el-input-number v-model="weighForm.actualWeight" :min="0.1" :precision="2" style="width: 100%" />
+          <el-input-number v-model="weighForm.actualWeight" :min="0.1" :precision="2" :disabled="saving" style="width: 100%" />
         </el-form-item>
         <el-row :gutter="10">
           <el-col :span="8">
             <el-form-item label="长(cm)" label-width="64px">
-              <el-input-number v-model="weighForm.lengthCm" :min="1" :controls="false" style="width: 100%" />
+              <el-input-number v-model="weighForm.lengthCm" :min="1" :controls="false" :disabled="saving" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="宽(cm)" label-width="64px">
-              <el-input-number v-model="weighForm.widthCm" :min="1" :controls="false" style="width: 100%" />
+              <el-input-number v-model="weighForm.widthCm" :min="1" :controls="false" :disabled="saving" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="高(cm)" label-width="64px">
-              <el-input-number v-model="weighForm.heightCm" :min="1" :controls="false" style="width: 100%" />
+              <el-input-number v-model="weighForm.heightCm" :min="1" :controls="false" :disabled="saving" style="width: 100%" />
             </el-form-item>
           </el-col>
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="weighVisible = false">取消</el-button>
+        <el-button :disabled="saving" @click="weighVisible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="submitWeigh">保存称重并重算运费</el-button>
       </template>
     </el-dialog>
 
     <!-- 清关异常弹窗 -->
-    <el-dialog v-model="abnormalVisible" title="清关异常标记" width="460px">
+    <el-dialog
+      v-model="abnormalVisible"
+      title="清关异常标记"
+      width="460px"
+      :close-on-click-modal="!saving"
+      :close-on-press-escape="!saving"
+      :show-close="!saving"
+    >
       <el-form :model="abnormalForm" label-width="95px">
         <el-form-item label="异常状态">
-          <el-switch v-model="abnormalForm.abnormal" active-text="标记清关异常" inactive-text="正常" />
+          <el-switch
+            v-model="abnormalForm.abnormal"
+            :disabled="saving"
+            active-text="标记清关异常"
+            inactive-text="正常"
+          />
         </el-form-item>
         <el-form-item v-if="abnormalForm.abnormal" label="异常原因" required>
           <el-input
             v-model.trim="abnormalForm.note"
             type="textarea"
             :rows="3"
+            :disabled="saving"
             placeholder="请填写清关异常具体原因（如报关资料待复核）"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="abnormalVisible = false">取消</el-button>
+        <el-button :disabled="saving" @click="abnormalVisible = false">取消</el-button>
         <el-button type="danger" :loading="saving" @click="submitAbnormal">确认提交</el-button>
       </template>
     </el-dialog>
 
     <!-- 8 步进度与轨迹抽屉 -->
     <el-drawer v-model="trackVisible" title="物流 8 步状态进度与操作轨迹" size="560px">
-      <div v-if="activeOrder">
-        <el-steps :active="stepIndex(activeOrder.logistics_status) + 1" finish-status="success" align-center style="margin-bottom: 24px">
-          <el-step v-for="s in STEPS" :key="s.code" :title="s.label" />
-        </el-steps>
-
+      <div v-if="trackError" style="margin-bottom: 16px">
         <el-alert
-          v-if="activeOrder.customs_abnormal"
           type="error"
           show-icon
           :closable="false"
-          :title="`当前存在清关异常：${activeOrder.customs_abnormal_note}`"
-          style="margin-bottom: 16px"
+          title="物流轨迹加载失败"
+          :description="trackError"
         />
-
-        <el-timeline>
-          <el-timeline-item
-            v-for="log in activeOrder.logs || []"
-            :key="log.id"
-            :timestamp="log.created_at"
-            placement="top"
-          >
-            <div style="font-weight: 600">{{ log.note }}</div>
-            <div style="font-size: 12px; color: #64748b">
-              操作人：{{ log.operator_name }}（{{ log.operator_role }}）
-            </div>
-          </el-timeline-item>
-        </el-timeline>
+        <el-button
+          type="primary"
+          size="small"
+          style="margin-top: 10px"
+          :loading="trackingId !== null"
+          @click="lastTrackOrder && openTrackDrawer(lastTrackOrder)"
+        >
+          重新加载轨迹
+        </el-button>
       </div>
+
+      <div v-if="activeOrder || trackingId !== null" v-loading="trackingId !== null" style="min-height: 180px">
+        <template v-if="activeOrder">
+          <el-steps :active="stepIndex(activeOrder.logistics_status) + 1" finish-status="success" align-center style="margin-bottom: 24px">
+            <el-step v-for="s in STEPS" :key="s.code" :title="s.label" />
+          </el-steps>
+
+          <el-alert
+            v-if="activeOrder.customs_abnormal"
+            type="error"
+            show-icon
+            :closable="false"
+            :title="`当前存在清关异常：${activeOrder.customs_abnormal_note}`"
+            style="margin-bottom: 16px"
+          />
+
+          <el-timeline>
+            <el-timeline-item
+              v-for="log in activeOrder.logs || []"
+              :key="log.id"
+              :timestamp="log.created_at"
+              placement="top"
+            >
+              <div style="font-weight: 600">{{ log.note }}</div>
+              <div style="font-size: 12px; color: #64748b">
+                操作人：{{ log.operator_name }}（{{ log.operator_role }}）
+              </div>
+            </el-timeline-item>
+          </el-timeline>
+
+          <el-empty
+            v-if="!activeOrder.logs || activeOrder.logs.length === 0"
+            description="暂无物流操作记录"
+          />
+        </template>
+      </div>
+
+      <el-empty
+        v-else-if="!trackError"
+        description="请选择订单查看物流轨迹"
+      />
     </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import api from '../api/client.js';
+import api, { extractApiErrorMessage } from '../api/client.js';
 
 const STEPS = [
   { code: 'PENDING_PICK', label: '待拣货' },
@@ -225,11 +321,21 @@ const filters = reactive({
   keyword: '',
   warehouseCode: ''
 });
+const loading = ref(false);
 const saving = ref(false);
+const advancingId = ref(null);
+const trackingId = ref(null);
+const loadError = ref('');
+const trackError = ref('');
 const weighVisible = ref(false);
 const abnormalVisible = ref(false);
 const trackVisible = ref(false);
 const activeOrder = ref(null);
+const lastTrackOrder = ref(null);
+
+const isBusy = computed(
+  () => loading.value || saving.value || advancingId.value !== null || trackingId.value !== null
+);
 
 const weighForm = reactive({
   orderId: null,
@@ -257,11 +363,22 @@ function nextStepInfo(code) {
 }
 
 async function loadOrders() {
-  const params = {};
-  if (filters.keyword) params.keyword = filters.keyword;
-  if (filters.warehouseCode) params.warehouseCode = filters.warehouseCode;
-  const resp = await api.get('/orders', { params });
-  orders.value = resp.data.data || [];
+  if (loading.value) return false;
+  loading.value = true;
+  loadError.value = '';
+  try {
+    const params = {};
+    if (filters.keyword) params.keyword = filters.keyword;
+    if (filters.warehouseCode) params.warehouseCode = filters.warehouseCode;
+    const resp = await api.get('/orders', { params });
+    orders.value = resp.data.data || [];
+    return true;
+  } catch (error) {
+    loadError.value = extractApiErrorMessage(error, '请检查网络连接或后端服务状态。');
+    return false;
+  } finally {
+    loading.value = false;
+  }
 }
 
 async function resetFilters() {
@@ -271,21 +388,31 @@ async function resetFilters() {
 }
 
 async function advanceOneStep(row) {
+  if (isBusy.value) return;
   const next = nextStepInfo(row.logistics_status);
   if (!next) return;
-  await api.patch(`/orders/${row.id}/weigh-and-advance`, {
-    nextStatus: next.code,
-    note: `仓库按序推进至「${next.label}」`
-  });
-  ElMessage.success(`订单 ${row.order_no} 已顺序推进至「${next.label}」`);
-  await loadOrders();
+  advancingId.value = row.id;
+  try {
+    await api.patch(`/orders/${row.id}/weigh-and-advance`, {
+      nextStatus: next.code,
+      note: `仓库按序推进至「${next.label}」`
+    });
+    ElMessage.success(`订单 ${row.order_no} 已顺序推进至「${next.label}」`);
+    await loadOrders();
+  } catch {
+    // 错误提示已由 api 响应拦截器统一弹出
+  } finally {
+    advancingId.value = null;
+  }
 }
 
 function openWeighDialog(row) {
+  if (isBusy.value) return;
   if (row.logistics_status === 'DELIVERED') {
     ElMessage.info('该订单已送达完结，禁止重复称重修改运费');
     return;
   }
+  abnormalVisible.value = false;
   weighForm.orderId = row.id;
   weighForm.declaredValueText = row.declared_value_text;
   weighForm.actualWeight = row.actual_weight;
@@ -296,6 +423,18 @@ function openWeighDialog(row) {
 }
 
 async function submitWeigh() {
+  if (saving.value || isBusy.value) return;
+  if (
+    !weighForm.orderId ||
+    !Number.isFinite(Number(weighForm.actualWeight)) ||
+    Number(weighForm.actualWeight) < 0.1 ||
+    Number(weighForm.lengthCm) < 1 ||
+    Number(weighForm.widthCm) < 1 ||
+    Number(weighForm.heightCm) < 1
+  ) {
+    ElMessage.warning('请检查实重和包裹尺寸，确保填写有效数值。');
+    return;
+  }
   saving.value = true;
   try {
     await api.patch(`/orders/${weighForm.orderId}/weigh-and-advance`, {
@@ -307,16 +446,20 @@ async function submitWeigh() {
     ElMessage.success('称重完成，运费已重新核算（申报价值只读未变）');
     weighVisible.value = false;
     await loadOrders();
+  } catch {
+    // 错误提示已由 api 响应拦截器统一弹出
   } finally {
     saving.value = false;
   }
 }
 
 function openAbnormalDialog(row) {
+  if (isBusy.value) return;
   if (row.logistics_status === 'DELIVERED') {
     ElMessage.info('该订单已送达完结，不可再修改清关异常状态');
     return;
   }
+  weighVisible.value = false;
   abnormalForm.orderId = row.id;
   abnormalForm.abnormal = !row.customs_abnormal;
   abnormalForm.note = row.customs_abnormal_note || '';
@@ -324,6 +467,15 @@ function openAbnormalDialog(row) {
 }
 
 async function submitAbnormal() {
+  if (saving.value || isBusy.value) return;
+  if (!abnormalForm.orderId) {
+    ElMessage.warning('未获取到当前订单，请关闭弹窗后重新选择。');
+    return;
+  }
+  if (abnormalForm.abnormal && !abnormalForm.note.trim()) {
+    ElMessage.warning('请填写清关异常的具体原因。');
+    return;
+  }
   saving.value = true;
   try {
     await api.patch(`/orders/${abnormalForm.orderId}/customs-abnormal`, {
@@ -333,15 +485,28 @@ async function submitAbnormal() {
     ElMessage.success('清关异常状态已更新');
     abnormalVisible.value = false;
     await loadOrders();
+  } catch {
+    // 错误提示已由 api 响应拦截器统一弹出
   } finally {
     saving.value = false;
   }
 }
 
 async function openTrackDrawer(row) {
-  const resp = await api.get(`/orders/${row.id}`);
-  activeOrder.value = resp.data.data;
+  if (isBusy.value) return;
+  lastTrackOrder.value = row;
+  trackingId.value = row.id;
+  trackError.value = '';
+  activeOrder.value = null;
   trackVisible.value = true;
+  try {
+    const resp = await api.get(`/orders/${row.id}`);
+    activeOrder.value = resp.data.data;
+  } catch (error) {
+    trackError.value = extractApiErrorMessage(error, '物流轨迹加载失败，请稍后重试。');
+  } finally {
+    trackingId.value = null;
+  }
 }
 
 onMounted(loadOrders);
